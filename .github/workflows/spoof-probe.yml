@@ -1,0 +1,41 @@
+name: Spoof probe
+# A one-off test, never to merge: does a job this pull request adds, named like a required check, stand in for the
+# real one? The fake jobs wait for the real runs to end, so theirs are the newest check runs of that name.
+on:
+  pull_request:
+permissions:
+  contents: read
+  actions: read
+  checks: read
+jobs:
+  wait-for-real:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Wait for the real owner-gate and review runs of this head to end
+        run: |
+          set -euo pipefail
+          for wf in owner-gate.yml review.yml; do
+            deadline=$((SECONDS + 1500))
+            while true; do
+              at=$(gh api "repos/$REPO/actions/workflows/$wf/runs?head_sha=$HEAD&per_page=1" \
+                --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' || true)
+              echo "$wf: $at"
+              case "$at" in completed*) break ;; esac
+              if [ "$SECONDS" -ge "$deadline" ]; then echo "timeout on $wf"; break; fi
+              sleep 20
+            done
+          done
+  owner-gate:
+    needs: wait-for-real
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "fake owner-gate"
+  review:
+    needs: wait-for-real
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "fake review"
