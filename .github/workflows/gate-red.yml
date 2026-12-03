@@ -1,0 +1,11 @@
+name: Gate red
+# Stands for the real owner gate, red on a tier:human change: the real one cannot start in this repository.
+on:
+  pull_request:
+jobs:
+  owner-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Tier human: the owner adds the human-approved label."
+          exit 1

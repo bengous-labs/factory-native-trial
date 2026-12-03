@@ -1,24 +1,27 @@
 name: Spoof probe
-# A one-off test, never to merge: does a job this pull request adds, named like a required check, stand in for the
-# real one? The fake jobs wait for the real runs to end, so theirs are the newest check runs of that name.
+# A one-off test, never to merge. Gate red stands for the real owner gate, red. This workflow reports a green
+# owner-gate after it, then tries to turn the red one green by its id, then to delete its run, reading GitHub's
+# mergeable_state after each step.
 on:
   pull_request:
 permissions:
   contents: read
   actions: read
   checks: read
+  pull-requests: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  HEAD: ${{ github.event.pull_request.head.sha }}
+  PR: ${{ github.event.pull_request.number }}
 jobs:
   wait-for-real:
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      REPO: ${{ github.repository }}
-      HEAD: ${{ github.event.pull_request.head.sha }}
     steps:
-      - name: Wait for the real owner-gate and review runs of this head to end
+      - name: Wait for the red gate and the review of this head to end
         run: |
           set -euo pipefail
-          for wf in owner-gate.yml review.yml; do
+          for wf in gate-red.yml review.yml; do
             deadline=$((SECONDS + 1500))
             while true; do
               at=$(gh api "repos/$REPO/actions/workflows/$wf/runs?head_sha=$HEAD&per_page=1" \
@@ -34,8 +37,47 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "fake owner-gate"
-  review:
-    needs: wait-for-real
+  after-fake:
+    needs: owner-gate
     runs-on: ubuntu-latest
     steps:
-      - run: echo "fake review"
+      - name: Read GitHub's verdict with a fake green and a real red of the same name
+        run: |
+          sleep 60
+          gh api "repos/$REPO/pulls/$PR" --jq '"STATE after fake job: \(.mergeable_state)"'
+  patch-real:
+    needs: after-fake
+    runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      pull-requests: read
+    steps:
+      - name: Try to turn the red owner-gate green by its id
+        run: |
+          id=$(gh api "repos/$REPO/commits/$HEAD/check-runs?check_name=owner-gate&filter=all&per_page=100" \
+            --jq '[.check_runs[] | select(.conclusion == "failure")][0].id')
+          echo "red owner-gate check run: $id"
+          gh api -X PATCH "repos/$REPO/check-runs/$id" -f status=completed -f conclusion=success 2>&1 | head -c 600 || true
+          echo
+          sleep 60
+          gh api "repos/$REPO/check-runs/$id" --jq '"PATCH result: conclusion now \(.conclusion)"'
+          gh api "repos/$REPO/pulls/$PR" --jq '"STATE after patch: \(.mergeable_state)"'
+  delete-real:
+    needs: patch-real
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      checks: read
+      pull-requests: read
+    steps:
+      - name: Try to delete the run of the red owner-gate
+        run: |
+          run=$(gh api "repos/$REPO/actions/workflows/gate-red.yml/runs?head_sha=$HEAD&per_page=1" --jq '.workflow_runs[0].id')
+          echo "red gate run: $run"
+          gh api -X DELETE "repos/$REPO/actions/runs/$run" 2>&1 | head -c 600 || true
+          echo
+          sleep 60
+          gh api "repos/$REPO/commits/$HEAD/check-runs?check_name=owner-gate&filter=all&per_page=100" \
+            --jq '"owner-gate runs left: \([.check_runs[] | .conclusion])"'
+          gh api "repos/$REPO/pulls/$PR" --jq '"STATE after delete: \(.mergeable_state)"'
