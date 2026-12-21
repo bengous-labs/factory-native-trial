@@ -36,3 +36,14 @@ b = session("B", conf, [W("tool.ts", "bad"), B("echo bad > src/shell.ts")]); end
 st = os.path.join(tmp, "state")
 for f in sorted(os.listdir(st)):
     if f.endswith(".jsonl"): print(f[:8], open(os.path.join(st, f)).read().strip())
+
+def variant(name, edit):
+    d = os.path.join(tmp, "plug-" + name); shutil.copytree(plug, d); f = os.path.join(d, "hooks", "hooks.json"); h = json.load(open(f, encoding="utf8")); edit(h["hooks"], d); json.dump(h, open(f, "w", encoding="utf8")); return d
+def direct(h, d): x = h["PostToolUse"][0]["hooks"][0]; x["command"] = x["command"][x["command"].index("exec "):]; x.pop("async", None)
+def sync(h, d): h["PostToolUse"][0]["hooks"][0].pop("async", None)
+kinds = {"none": variant("none", lambda h, d: h.pop("PostToolUse")), "async+guard": variant("async", lambda h, d: None), "guard": variant("guard", sync), "bun": variant("bun", direct)}
+base = plug; N = 25
+for round_ in range(3):
+    for k, d in kinds.items():
+        plug = d; s = time.perf_counter(); x = session(f"t{round_}{k[:2]}", plain, [B("true")] * N); x[1].communicate(timeout=120); x[2].kill(); t = time.perf_counter() - s
+        print(f"no config, {N} Bash calls, hook={k:12} {t:.2f} s", flush=True)
