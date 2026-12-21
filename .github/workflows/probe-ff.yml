@@ -1,0 +1,39 @@
+name: Probe what a job's token may move
+on:
+  push:
+    branches: [claude/project-thread-4df0zb]
+permissions:
+  contents: write
+jobs:
+  probe:
+    if: contains(github.event.head_commit.message, 'probe')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      B: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Run the cases
+        run: |
+          set -x
+          git config user.name probe; git config user.email probe@example.com
+          here=$(git rev-parse HEAD); main=$(git rev-parse origin/main)
+          git diff --stat "$here" "$main" -- .github/workflows
+          echo "== 1 a workflow change no branch holds"
+          sed -i 's/^name:.*/name: Changed by the probe/' .github/workflows/ci.yml
+          git commit -qam "touch a workflow"
+          git push origin "HEAD:refs/heads/$B"; echo "RESULT new-workflow-content exit=$?"
+          git reset -q --hard "$here"
+          echo "== 2 a commit main holds, whose workflows differ from the branch's"
+          git push --force origin "$main:refs/heads/$B"; echo "RESULT existing-commit exit=$?"
+          echo "== 3 a commit GitHub writes and signs"
+          printf '{"query":"mutation($i:CreateCommitOnBranchInput!){createCommitOnBranch(input:$i){commit{oid}}}","variables":{"i":{"branch":{"repositoryNameWithOwner":"%s","branchName":"%s"},"expectedHeadOid":"%s","message":{"headline":"api commit"},"fileChanges":{"additions":[{"path":"probe.txt","contents":"aGkK"}]}}}}' "$GITHUB_REPOSITORY" "$B" "$main" | gh api graphql --input - ; echo "RESULT api-commit exit=$?"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$B" --jq '"RESULT verified=\(.commit.verification.verified) author=\(.author.login) committer=\(.committer.login) name=\(.commit.author.name)"'
+          echo "== 4 an annotated tag and its Release, then both deleted"
+          printf '## 0.0.1 - 2026-12-21\n\nProbe.\n' | git tag -a --cleanup=verbatim -F - probe-v0.0.1 "$main"
+          git push origin refs/tags/probe-v0.0.1; echo "RESULT tag exit=$?"
+          gh release create probe-v0.0.1 --verify-tag --title "probe 0.0.1" --notes-from-tag; echo "RESULT release exit=$?"
+          gh release view probe-v0.0.1 --json body --jq '"RESULT body=\(.body|tojson)"'
+          gh release delete probe-v0.0.1 --yes --cleanup-tag; echo "RESULT cleanup exit=$?"
+        shell: bash {0}
