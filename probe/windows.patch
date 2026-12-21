@@ -1,110 +1,63 @@
 diff --git a/atlas/hooks/fixtures.ts b/atlas/hooks/fixtures.ts
-index 147e9f6d..80787d34 100644
+index 147e9f6d..4a2134ca 100644
 --- a/atlas/hooks/fixtures.ts
 +++ b/atlas/hooks/fixtures.ts
-@@ -172,9 +172,14 @@ function reply(status: number, text = ""): HttpResponse {
+@@ -172,9 +172,22 @@ function reply(status: number, text = ""): HttpResponse {
    return { status, ok: status < 300, headers: {}, text };
  }
  
 -/** `path` as the session's file system lands it: under its directory when relative, `..` folded, a link followed. */
++/** `path` with no drive and with `/`: the engine gives a hook `D:\work\x` for `/work/x` on Windows. */
++function asWritten(path: string): string {
++  return path.replace(/^\/?[A-Za-z]:/u, "").replaceAll("\\", "/");
++}
++
++/** Where `claude plugin test` runs, the plugin's folder: the engine puts a relative path under it. */
++const KIT = asWritten(decodeURIComponent(new URL("..", import.meta.url).pathname));
++
 +/**
 + * `path` as the session's file system lands it: under its directory when relative, `..` folded, a link
-+ * followed. The engine resolves a path for its platform before a hook sees it, so on Windows `/work/x`
-+ * arrives as `D:\work\x`.
++ * followed.
 + */
  export function landed(path: string, cwd = CWD): string {
 -  const absolute = path.startsWith("/") ? path : `${cwd}/${path}`;
-+  const written = path.replace(/^[A-Za-z]:/u, "").replaceAll("\\", "/");
++  const seen = asWritten(path);
++  const written = seen.startsWith(KIT) ? seen.slice(KIT.length) : seen;
 +  const absolute = written.startsWith("/") ? written : `${cwd}/${written}`;
    const parts: string[] = [];
  
    for (const part of absolute.split("/")) {
-diff --git a/atlas/hooks/paths.spec.ts b/atlas/hooks/paths.spec.ts
-new file mode 100644
-index 00000000..a55eab50
---- /dev/null
-+++ b/atlas/hooks/paths.spec.ts
-@@ -0,0 +1,26 @@
-+import { expect, test } from "bun:test";
-+
-+import { absoluteOf, isWithin } from "./paths.ts";
-+
-+test.each([
-+  ["/work/repo", "docs/map", "/work/repo/docs/map"],
-+  ["/work/repo", "/elsewhere/map", "/elsewhere/map"],
-+  [String.raw`C:\work\repo`, "docs/map", String.raw`C:\work\repo` + "/docs/map"],
-+  [String.raw`C:\work\repo`, String.raw`C:\work\repo\docs\map`, String.raw`C:\work\repo\docs\map`],
-+  [String.raw`C:\work\repo`, "D:/maps/a", "D:/maps/a"],
-+  [String.raw`C:\work\repo`, String.raw`\\host\share\map`, String.raw`\\host\share\map`],
-+])("from %s, %s is %s", (cwd, path, absolute) => {
-+  expect(absoluteOf(cwd, path)).toBe(absolute);
-+});
-+
-+test.each([
-+  ["/work/repo", "/work/repo", true],
-+  ["/work/repo", "/work/repo/docs/map", true],
-+  ["/work/repo", "/work/repository", false],
-+  [String.raw`C:\work\repo`, String.raw`C:\work\repo`, true],
-+  [String.raw`C:\work\repo`, String.raw`C:\work\repo\docs\map`, true],
-+  [String.raw`C:\work\repo`, String.raw`C:\work\repository`, false],
-+  [String.raw`C:\work\repo`, String.raw`D:\work\repo\docs\map`, false],
-+])("a session in %s holds %s: %p", (cwd, folder, isHeld) => {
-+  expect(isWithin(cwd, folder)).toBe(isHeld);
-+});
-diff --git a/atlas/hooks/paths.ts b/atlas/hooks/paths.ts
-new file mode 100644
-index 00000000..6f2451be
---- /dev/null
-+++ b/atlas/hooks/paths.ts
-@@ -0,0 +1,14 @@
-+import { isUnder } from "../src/platform/pure.ts";
-+
-+/** Led by `/`, by a drive (`C:\`, `C:/`), or by the `\\` of a share: the module runs with no `node:path`. */
-+const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/u;
-+
-+/** `path` as it stands when absolute, else under `cwd`. */
-+export function absoluteOf(cwd: string, path: string): string {
-+  return ABSOLUTE.test(path) ? path : `${cwd}/${path}`;
-+}
-+
-+/** Whether `folder` is `cwd` or lies under it, both as `realPath` spells them: with `\` on Windows, `/` elsewhere. */
-+export function isWithin(cwd: string, folder: string): boolean {
-+  return folder === cwd || isUnder(cwd, folder, cwd.startsWith("/") ? "/" : "\\");
-+}
 diff --git a/atlas/hooks/register.ts b/atlas/hooks/register.ts
-index d8c1fa73..d76b1549 100644
+index d8c1fa73..5faa8e74 100644
 --- a/atlas/hooks/register.ts
 +++ b/atlas/hooks/register.ts
-@@ -1,6 +1,5 @@
- import type { EngineInterface, Register, Timer } from "claude-code";
- 
--import { isUnder } from "../src/platform/pure.ts";
- import type { Selection } from "../src/server/wire.ts";
- import type { MapRecord } from "./parse.ts";
- import {
-@@ -11,6 +10,7 @@ import {
-   parseSessionRecord,
-   textArgument,
- } from "./parse.ts";
-+import { absoluteOf, isWithin } from "./paths.ts";
- import {
-   beat,
-   type Child,
-@@ -228,7 +228,7 @@ function hostOf($: EngineInterface): Host {
+@@ -227,14 +227,11 @@ function hostOf($: EngineInterface): Host {
+     list: (path) => $.fs.list(path),
      cwd: () => $.session.cwd(),
      ask: (question, options) => $.ui.ask(question, options),
-     place: async (path) => {
+-    place: async (path) => {
 -      const absolute = path.startsWith("/") ? path : `${await $.session.cwd()}/${path}`;
-+      const absolute = absoluteOf(await $.session.cwd(), path);
- 
-       return await $.fs.stat(absolute, { resolve: true }).then(
+-
+-      return await $.fs.stat(absolute, { resolve: true }).then(
++    place: (path) =>
++      $.fs.stat(path, { resolve: true }).then(
          (stat) => stat.realPath ?? null,
-@@ -366,7 +366,7 @@ export const register: Register = (on) => {
+         () => null,
+-      );
+-    },
++      ),
+     exists: (path) => $.fs.exists(path),
+     mapRecord: async (folder) => {
+       const { value, version } = await $.store.get(mapKey(folder), { isVersioned: true });
+@@ -366,7 +363,10 @@ export const register: Register = (on) => {
      const { folder } = placed;
      const cwd = await host.place(await host.cwd());
  
 -    if (cwd !== null && (folder === cwd || isUnder(cwd, folder, "/"))) return placed;
-+    if (cwd !== null && isWithin(cwd, folder)) return placed;
++    // Both land where realPath says, in Windows' own spelling there.
++    const sep = cwd?.startsWith("/") === true ? "/" : "\\";
++
++    if (cwd !== null && (folder === cwd || isUnder(cwd, folder, sep))) return placed;
  
      const answer = await host
        .ask(
