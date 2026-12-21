@@ -21,4 +21,10 @@ jobs:
           git -c core.autocrlf=false clone --depth 1 -b "$REF" https://github.com/bengous/claude-code-plugins ../plugins
           cd ../plugins && git log --oneline -1
           bun install --cwd atlas --frozen-lockfile --ignore-scripts
-      - run: bun probe/live.ts ../plugins
+      - run: cd ../plugins && git apply --ignore-whitespace "$GITHUB_WORKSPACE/probe/windows.patch" && git diff --stat
+      - run: |
+          cd ../plugins; set +e
+          for p in atlas todos; do echo "=== KIT $p"; claude plugin test $p > "$RUNNER_TEMP/$p.txt" 2>&1; echo "exit $?"
+            grep -A12 -F '(fail)' "$RUNNER_TEMP/$p.txt" | head -150; tail -3 "$RUNNER_TEMP/$p.txt"; done
+          bun test atlas/hooks/paths.spec.ts; exit 0
+      - run: bun probe/live.ts ../plugins atlas
