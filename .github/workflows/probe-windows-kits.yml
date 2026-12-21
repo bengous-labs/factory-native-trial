@@ -5,30 +5,20 @@ on:
 permissions:
   contents: read
 jobs:
-  kits:
+  live:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
+    env:
+      REF: dev
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
       - run: npm install -g @anthropic-ai/claude-code && claude --version
       - run: |
-          git -c core.autocrlf=false clone --depth 1 -b dev https://github.com/bengous/claude-code-plugins ../plugins
+          git -c core.autocrlf=false clone --depth 1 -b "$REF" https://github.com/bengous/claude-code-plugins ../plugins
           cd ../plugins && git log --oneline -1
-          bun install --frozen-lockfile
-          for p in pinpoint atlas; do bun install --cwd $p --frozen-lockfile --ignore-scripts; done
-      - run: |
-          cd ../plugins
-          set +e
-          for p in griller todos secret-pane pinpoint atlas; do
-            echo "=== BEFORE $p"; claude plugin test $p > "$RUNNER_TEMP/$p.txt" 2>&1; echo "exit $?"
-            grep -E '^\s*\(fail\)|[0-9]+ (pass|fail)|✗' "$RUNNER_TEMP/$p.txt" | tail -45 || true; echo "--- tail"; tail -8 "$RUNNER_TEMP/$p.txt"
-          done
-        continue-on-error: true
-      - run: |
-          cd ../plugins
-          git apply --ignore-whitespace "$GITHUB_WORKSPACE/probe/griller.patch" && git diff --stat
-          for i in 1 2 3; do echo "=== AFTER griller $i"; claude plugin test griller 2>&1 | tail -45; done
+          bun install --cwd atlas --frozen-lockfile --ignore-scripts
+      - run: bun probe/live.ts ../plugins
