@@ -33,4 +33,4 @@ jobs:
           where cygpath
           git -c "alias.p=!cygpath" p -m /c/x /tmp/y /usr/share/z "C:\a\b" D:/q ../r
           exit /b 0
-      - run: bun probe/live.ts ../plugins atlas
+
