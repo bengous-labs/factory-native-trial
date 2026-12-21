@@ -22,6 +22,7 @@ jobs:
           for p in pinpoint atlas; do bun install --cwd $p --frozen-lockfile --ignore-scripts; done
       - run: |
           cd ../plugins
+          set +e
           for p in griller todos secret-pane pinpoint atlas; do
             echo "=== BEFORE $p"; claude plugin test $p > "$RUNNER_TEMP/$p.txt" 2>&1; echo "exit $?"
             grep -E '^\s*\(fail\)|[0-9]+ (pass|fail)|✗' "$RUNNER_TEMP/$p.txt" | tail -45 || true; echo "--- tail"; tail -8 "$RUNNER_TEMP/$p.txt"
