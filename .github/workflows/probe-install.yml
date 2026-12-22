@@ -1,0 +1,57 @@
+name: Probe the check after a release
+on:
+  push:
+    branches: [claude/project-thread-4df0zb]
+    paths: [.github/workflows/probe-install.yml]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.release.outcome == 'success' }}
+    steps:
+      - name: Release it
+        id: release
+        run: "true"
+  dry:
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.release.outcome == 'success' }}
+    steps:
+      - name: Release it
+        id: release
+        if: env.PUBLISH == 'true'
+        run: "true"
+  install:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [published, wrong-version]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: bengous/claude-code-plugins
+          ref: claude/project-thread-4df0zb
+          persist-credentials: false
+      - name: Raise two versions main does not hold
+        if: matrix.case == 'wrong-version'
+        run: |
+          sed -i 's/"version": "[^"]*"/"version": "99.0.0"/' git/.claude-plugin/plugin.json todos/.claude-plugin/plugin.json
+          git -c user.name=t -c user.email=t@t commit -qam "a version main does not hold"
+      - name: Set up tools (bun, claude via mise)
+        uses: jdx/mise-action@v5.6.2
+        with:
+          install_args: bun claude
+      - name: Install every plugin as a user does
+        run: bun ./scripts/releasing/check-install.ts "bengous/claude-code-plugins#main"
+  install-after-dry:
+    needs: dry
+    if: needs.dry.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: "false"
