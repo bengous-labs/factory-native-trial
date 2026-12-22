@@ -1,0 +1,28 @@
+# Trial, never merged: opens a pull request whose author is not the account the cloud thread is connected with.
+name: trial-author
+on:
+  push:
+    branches: [cc/project-thread-u9t9we]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BRANCH: trial/other-author
+      STEP: ${{ github.event.head_commit.message }}
+    steps:
+      - name: Open
+        if: startsWith(github.event.head_commit.message, 'ci(trial) open')
+        run: |
+          set -euo pipefail
+          base=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          gh api "repos/$REPO/git/refs" -f "ref=refs/heads/$BRANCH" -f "sha=$base" --silent
+          gh api -X PUT "repos/$REPO/contents/trial.txt" -f "message=test: trial, another author" -f "branch=$BRANCH" -f "content=$(printf 'trial\n' | base64)" --silent
+          gh api "repos/$REPO/pulls" -f "title=test: trial, a pull request opened by another account" -f "head=$BRANCH" -f base=main -f "body=Trial, closed without merging. Nothing to review." --jq '"pull \(.number) by \(.user.login)"'
+      - name: Clean
+        if: startsWith(github.event.head_commit.message, 'ci(trial) clean')
+        run: gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH"
