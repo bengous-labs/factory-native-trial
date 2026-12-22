@@ -1,4 +1,4 @@
-name: Probe the check after a release
+name: Probe the check before a release
 on:
   push:
     branches: [claude/project-thread-4df0zb]
@@ -6,94 +6,43 @@ on:
 permissions:
   contents: read
 jobs:
-  moved-then-failed:
+  release:
     runs-on: ubuntu-latest
-    outputs:
-      published: ${{ steps.moved.outputs.published }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: intact
+            break: "true"
+          - case: unreadable-hooks
+            break: "echo '{' > agent-hooks/hooks/hooks.json"
+          - case: unknown-hook-type
+            break: "jq '.hooks.PreToolUse[0].hooks[0].type=\"nope\"' agent-hooks/hooks/hooks.json > /tmp/h && cp /tmp/h agent-hooks/hooks/hooks.json"
+          - case: bad-manifest
+            break: "echo '{' > todos/.claude-plugin/plugin.json"
+    name: ${{ matrix.case }}
     env:
-      OLD: 62dc2afe18e3bd087df508c8eb3ebffdf6ab02ac
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           repository: bengous/claude-code-plugins
+          ref: claude/project-thread-4df0zb
+          fetch-depth: 0
           persist-credentials: false
-      - name: Release it
-        id: release
-        run: "false"
-      - name: Did main move
-        id: moved
-        if: always() && steps.release.outcome != 'skipped'
-        env:
-          BEFORE: ${{ env.OLD }}
+      - uses: oven-sh/setup-bun@v2.2.0
+      - name: Set up tools (bun, claude, lefthook, shellcheck, shfmt via mise)
+        uses: jdx/mise-action@v5.6.2
+      - name: Install the commit hooks
         run: |
           set -euo pipefail
-          read -r now _ < <(git ls-remote origin refs/heads/main)
-          if [ "$now" = "$BEFORE" ]; then published=false; else published=true; fi
-          echo "published=$published" >> "$GITHUB_OUTPUT"
-  install-moved-then-failed:
-    needs: moved-then-failed
-    if: always() && needs.moved-then-failed.outputs.published == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo would install
-  failed-unmoved:
-    runs-on: ubuntu-latest
-    outputs:
-      published: ${{ steps.moved.outputs.published }}
-    env:
-      OLD: 54f2742e5210fd9a75018d6a2af77b90272a4ca1
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: bengous/claude-code-plugins
-          persist-credentials: false
-      - name: Release it
-        id: release
-        run: "false"
-      - name: Did main move
-        id: moved
-        if: always() && steps.release.outcome != 'skipped'
+          bun install --frozen-lockfile
+          lefthook install pre-commit
+      - run: ${{ matrix.break }}
+      - name: Install every plugin as a user does
         env:
-          BEFORE: ${{ env.OLD }}
-        run: |
-          set -euo pipefail
-          read -r now _ < <(git ls-remote origin refs/heads/main)
-          if [ "$now" = "$BEFORE" ]; then published=false; else published=true; fi
-          echo "published=$published" >> "$GITHUB_OUTPUT"
-  install-failed-unmoved:
-    needs: failed-unmoved
-    if: always() && needs.failed-unmoved.outputs.published == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo would install
-  dry-run:
-    runs-on: ubuntu-latest
-    outputs:
-      published: ${{ steps.moved.outputs.published }}
-    env:
-      OLD: 54f2742e5210fd9a75018d6a2af77b90272a4ca1
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: bengous/claude-code-plugins
-          persist-credentials: false
+          GH_TOKEN: ""
+        run: bun ./scripts/releasing/check-install.ts
       - name: Release it
-        id: release
-        if: env.PUBLISH == 'true'
-        run: "true"
-      - name: Did main move
-        id: moved
-        if: always() && steps.release.outcome != 'skipped'
-        env:
-          BEFORE: ${{ env.OLD }}
-        run: |
-          set -euo pipefail
-          read -r now _ < <(git ls-remote origin refs/heads/main)
-          if [ "$now" = "$BEFORE" ]; then published=false; else published=true; fi
-          echo "published=$published" >> "$GITHUB_OUTPUT"
-  install-dry-run:
-    needs: dry-run
-    if: always() && needs.dry-run.outputs.published == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo would install
+        run: echo the release would start here
