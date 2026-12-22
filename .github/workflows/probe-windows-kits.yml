@@ -12,7 +12,7 @@ jobs:
       run:
         shell: bash
     env:
-      REF: dev
+      REF: claude/project-thread-gljqhc
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
@@ -20,17 +20,11 @@ jobs:
       - run: |
           git -c core.autocrlf=false clone --depth 1 -b "$REF" https://github.com/bengous/claude-code-plugins ../plugins
           cd ../plugins && git log --oneline -1
-          bun install --cwd atlas --frozen-lockfile --ignore-scripts
-      - run: cd ../plugins && git apply --ignore-whitespace "$GITHUB_WORKSPACE/probe/windows.patch" && git diff --stat
+          bun install --frozen-lockfile --ignore-scripts
       - run: |
           cd ../plugins; set +e
-          for p in atlas todos; do echo "=== KIT $p"; claude plugin test $p > "$RUNNER_TEMP/$p.txt" 2>&1; echo "exit $?"
-            grep -A12 -F '(fail)' "$RUNNER_TEMP/$p.txt" | head -150; tail -3 "$RUNNER_TEMP/$p.txt"; done; exit 0
-      - name: git and cygpath, from cmd and from PowerShell, no Git Bash around
-        shell: cmd
-        run: |
-          where git
-          where cygpath
-          git -c "alias.p=!cygpath" p -m /c/x /tmp/y /usr/share/z "C:\a\b" D:/q ../r
-          exit /b 0
-
+          claude plugin test secret-pane > "$RUNNER_TEMP/k.txt" 2>&1; echo "KIT exit $?"
+          grep -A12 -F '(fail)' "$RUNNER_TEMP/k.txt" | head -100; tail -3 "$RUNNER_TEMP/k.txt"
+          bun test secret-pane > "$RUNNER_TEMP/b.txt" 2>&1; echo "SPEC exit $?"
+          grep -B25 -F '(fail)' "$RUNNER_TEMP/b.txt" | head -150; grep -F 'translates' "$RUNNER_TEMP/b.txt"; tail -5 "$RUNNER_TEMP/b.txt"; exit 0
+      - run: bun probe/live.ts ../plugins secret
