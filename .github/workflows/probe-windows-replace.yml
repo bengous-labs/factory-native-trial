@@ -15,14 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2, 3]
-        what: [async retry 8, async once 8, async once 2, posix retry 8]
-        bun: [1.4.5]
-        include:
-          - { part: 1, what: async retry 8, bun: canary }
-          - { part: 2, what: async retry 8, bun: canary }
+        what: [async retry 1 0, async retry 1 8, posix retry 1 8]
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: ${{ matrix.bun }}
+          bun-version: 1.4.5
       - run: bun probe/replace-race.ts 60 ${{ matrix.what }}
