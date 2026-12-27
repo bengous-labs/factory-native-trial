@@ -64,8 +64,8 @@ if (role === "writer") {
   process.exit(0);
 }
 
-const seconds = Number(process.argv[3] ?? "8");
-for (const how of [process.argv[4] ?? "async"]) {
+const seconds = Number(process.argv[2] ?? "8");
+for (const how of [process.argv[3] ?? "async"]) {
   for (const writers of [1, 8]) {
     const at = mkdtempSync(join(tmpdir(), "replace-race-"));
     const target = join(at, "state.txt");
