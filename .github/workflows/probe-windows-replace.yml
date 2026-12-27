@@ -14,31 +14,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        how: [async, sync, posix]
+        part: [1, 2, 3]
+        what: [async retry 8, async once 8, async once 2, posix retry 8]
+        bun: [1.4.5]
+        include:
+          - { part: 1, what: async retry 8, bun: canary }
+          - { part: 2, what: async retry 8, bun: canary }
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
-      - run: bun probe/replace-race.ts 10 ${{ matrix.how }}
-  dev-test:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-    steps:
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
-      - name: The test of dev, 50 times
-        run: |
-          git -c core.autocrlf=false clone -q --depth 1 -b dev https://github.com/bengous/claude-code-plugins plugins
-          cd plugins && git log --oneline -1
-          red=0
-          for i in $(seq 50); do
-            bun test --timeout=20000 -t "writeAtomic shows readers" tools/platform/fs.integration.test.ts > "$RUNNER_TEMP/t.txt" 2>&1 || { red=$((red+1)); grep -m3 -E 'ENOENT|EBUSY|EPERM|torn' "$RUNNER_TEMP/t.txt"; }
-          done
-          tail -5 "$RUNNER_TEMP/t.txt"
-          echo "RED $red of 50"
+          bun-version: ${{ matrix.bun }}
+      - run: bun probe/replace-race.ts 60 ${{ matrix.what }}

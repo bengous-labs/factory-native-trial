@@ -1,7 +1,7 @@
 // What a reader meets while other processes replace the file it reads, per way of replacing it.
-//   bun probe/replace-race.ts [seconds] [async | sync | posix]
+//   bun probe/replace-race.ts [seconds] [async | sync | posix] [retry | once] [writers]
 import { dlopen, FFIType, ptr } from "bun:ffi";
-import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,7 +32,7 @@ function posixRename(): (from: string, to: string) => number {
   };
 }
 
-const [role, dir = "", method = "", until = "0"] = process.argv.slice(2);
+const [role, dir = "", method = "", until = "0", retry = "retry"] = process.argv.slice(2);
 
 if (role === "writer") {
   const target = join(dir, "state.txt");
@@ -56,6 +56,12 @@ if (role === "writer") {
       }
       count[outcome] = (count[outcome] ?? 0) + 1;
       if (outcome === "ok") break;
+      // The rename was refused: is the file it was to replace still there?
+      if (!existsSync(target)) count["refused, target gone"] = (count["refused, target gone"] ?? 0) + 1;
+      if (retry !== "retry") {
+        rmSync(scratch, { force: true });
+        break;
+      }
       if (Date.now() > Number(until) + 2000) break;
       Bun.sleepSync(1);
     }
@@ -66,13 +72,13 @@ if (role === "writer") {
 
 const seconds = Number(process.argv[2] ?? "8");
 for (const how of [process.argv[3] ?? "async"]) {
-  for (const writers of [1, 8]) {
+  for (const writers of [Number(process.argv[5] ?? "8")]) {
     const at = mkdtempSync(join(tmpdir(), "replace-race-"));
     const target = join(at, "state.txt");
     writeFileSync(target, "previous\n");
     const end = Date.now() + seconds * 1000 + 1500;
     const kids = Array.from({ length: writers }, () =>
-      Bun.spawn([process.execPath, import.meta.path, "writer", at, how, String(end)], { stdout: "pipe", stderr: "inherit" }));
+      Bun.spawn([process.execPath, import.meta.path, "writer", at, how, String(end), process.argv[4] ?? "retry"], { stdout: "pipe", stderr: "inherit" }));
     const met: Record<string, number> = {};
     const gapsUs: number[] = [];
     let gapStart = 0;
@@ -98,7 +104,7 @@ for (const how of [process.argv[3] ?? "async"]) {
     const total: Record<string, number> = {};
     for (const one of wrote) for (const [key, n] of Object.entries(one)) total[key] = (total[key] ?? 0) + n;
     gapsUs.sort((a, b) => a - b);
-    console.log(`${how.padEnd(5)} writers=${writers} reads=${reads} met=${JSON.stringify(met)} renames=${JSON.stringify(total)} absent: ${gapsUs.length} times, median ${gapsUs[gapsUs.length >> 1] ?? 0} us, longest ${gapsUs.at(-1) ?? 0} us`);
+    console.log(`${how.padEnd(5)} writers=${writers} reads=${reads} met=${JSON.stringify(met)} renames=${JSON.stringify(total)} absent: ${gapsUs.length} times, median ${gapsUs[gapsUs.length >> 1] ?? 0} us, longest ${gapsUs.at(-1) ?? 0} us, total ${gapsUs.reduce((a, b) => a + b, 0)} us; at the end ${existsSync(target) ? "present" : "GONE"}; bun ${Bun.version}`);
     rmSync(at, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   }
 }
