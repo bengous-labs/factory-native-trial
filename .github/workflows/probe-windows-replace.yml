@@ -1,4 +1,4 @@
-name: Probe what a reader meets while a file is replaced, on Windows
+name: Probe the corrected tests of tools/platform on Windows
 on:
   push:
     branches: [cc/project-thread-kusc10]
@@ -7,18 +7,55 @@ permissions:
 defaults:
   run:
     shell: bash
+env:
+  NAME: writeAtomic shows readers
 jobs:
-  replace:
+  corrected:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
-        what: [async retry 1 0, async retry 1 8, posix retry 1 8]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - run: bun probe/replace-race.ts 60 ${{ matrix.what }}
+      - name: 80 runs, saying each time a read met no file
+        run: |
+          sed -i 's|if (!isMidReplacement(cause)) throw cause;|if (!isMidReplacement(cause)) throw cause; if (!isHeld(cause)) console.log("MET no file");|' probe/platform/fs.integration.test.ts
+          grep -c 'MET no file' probe/platform/fs.integration.test.ts
+          red=0; met=0
+          for i in $(seq 80); do
+            bun test --timeout=20000 -t "$NAME" probe/platform/fs.integration.test.ts > t.txt 2>&1 || { red=$((red+1)); tail -40 t.txt; }
+            if grep -q 'MET no file' t.txt; then met=$((met+1)); fi
+          done
+          echo "CORRECTED red $red of 80, runs that met no file: $met"
+      - if: matrix.part <= 2
+        run: |
+          red=0
+          for i in $(seq 20); do bun test --timeout=20000 probe/platform/lock > t.txt 2>&1 || { red=$((red+1)); tail -40 t.txt; }; done
+          tail -5 t.txt; echo "LOCK red $red of 20"
+  forced:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: A read that throws, before and after
+        run: |
+          git -c core.autocrlf=false clone -q --depth 1 -b dev https://github.com/bengous/claude-code-plugins plugins
+          mkdir -p probe/dev && cp plugins/tools/platform/{fs,lock,process,pure}.ts plugins/tools/platform/fs.integration.test.ts probe/dev/
+          for side in dev platform; do
+            sed -i 's|seen.add(wholePayloadIn(target, wholes));|seen.add(wholePayloadIn(target, wholes)); throw new Error("FORCED");|' probe/$side/fs.integration.test.ts
+            forced=0; busy=0
+            for i in $(seq 10); do
+              bun test --timeout=20000 -t "$NAME" probe/$side/fs.integration.test.ts > t.txt 2>&1 || true
+              if grep -q 'rror: FORCED' t.txt; then forced=$((forced+1)); fi
+              if grep -q 'rror: EBUSY' t.txt; then busy=$((busy+1)); fi
+            done || true
+            echo "FORCED $side: reader threw $forced of 10, folder then refused as busy $busy of 10"
+          done
