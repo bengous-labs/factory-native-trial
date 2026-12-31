@@ -109,7 +109,7 @@ jobs:
               # repository. Every script of the two directories below is one, or is imported by one, but the fake and
               # what ci.yml runs: the pull request's own checks play that. A file it deletes runs nowhere, and a read
               # GitHub refuses says nothing: the round runs without the verdict.
-              onGitHub=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+              onGitHub=$(gh api --paginate "repos/$REPO/pulls/$PR/filez?per_page=100" \
                 --jq '.[] | select(.status != "removed") | .filename | select(test("^(\\.github/workflows/|scripts/(ci|releasing)/|(scripts/release|\\.github/factory/tier)\\.ts$)") and (test("(\\.test\\.ts|/(ci\\.yml|fake-github\\.ts|flaky-report\\.ts))$") | not))') || onGitHub=""
               if [ -n "$onGitHub" ] && [ "$linked" = true ]; then
                 echo "::notice title=Rule on trial::The \`Played:\` line links the run of a change GitHub runs."
