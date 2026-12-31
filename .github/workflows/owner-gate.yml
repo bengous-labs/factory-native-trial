@@ -5,7 +5,7 @@ on:
 jobs:
   owner-gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 1
     steps:
       - name: Install Claude Code
         continue-on-error: true
@@ -16,3 +16,6 @@ jobs:
         run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
       - run: claude --version
       - run: sleep 600
+      - name: Close the signed owner-gate
+        if: always()
+        run: echo "closed as ${{ job.status }}"
