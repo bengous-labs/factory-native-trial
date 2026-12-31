@@ -1,0 +1,62 @@
+name: Native review with a REVIEW.md
+# Replays past public pull requests of bengous/claude-code-plugins through Claude Code's own /code-review,
+# in a session started in a repository whose default branch holds a REVIEW.md. The log gives places and counts alone.
+on:
+  push:
+    branches: [cc/project-thread-bx05we-bench]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  read:
+    name: ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include: [{"case": "c13", "pr": 873, "base": "773da106efc66c8dab6960245c4dda3c89e38fd5", "head": "f00430abe9b4b13e1ec2db2bbcce7988fd2f22df", "effort": "high"}, {"case": "c23", "pr": 883, "base": "126c04d1af90d00d1401ca5b837f641e63139bdc", "head": "7b10728c6a2a46ef186e4f08312cbc8b6740b94f", "effort": "xhigh"}]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Claude Code
+        run: npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.345
+      - name: Build a repository whose default branch holds the review instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ matrix.pr }}
+          BASE: ${{ matrix.base }}
+          HEAD: ${{ matrix.head }}
+        run: |
+          set -euo pipefail
+          here=$PWD; o=$RUNNER_TEMP/origin.git; s=$RUNNER_TEMP/source
+          export GIT_AUTHOR_NAME=trial GIT_AUTHOR_EMAIL=trial@localhost GIT_COMMITTER_NAME=trial GIT_COMMITTER_EMAIL=trial@localhost
+          git init -q "$s"; cd "$s"
+          git fetch -q --depth=1 https://github.com/bengous/claude-code-plugins "$BASE" "$HEAD"
+          tree() {
+            rm -f "$RUNNER_TEMP/index"
+            GIT_INDEX_FILE=$RUNNER_TEMP/index git read-tree "$1"
+            GIT_INDEX_FILE=$RUNNER_TEMP/index git update-index --add --cacheinfo "100644,$(git hash-object -w "$here/REVIEW.md"),REVIEW.md"
+            GIT_INDEX_FILE=$RUNNER_TEMP/index git write-tree
+          }
+          b=$(git commit-tree "$(tree "$BASE")" -m "chore: the base of the change")
+          gh api "repos/bengous/claude-code-plugins/pulls/$PR" --jq '.title + "\n\n" + .body' > "$RUNNER_TEMP/message"
+          h=$(git commit-tree "$(tree "$HEAD")" -p "$b" -F "$RUNNER_TEMP/message")
+          git init -q --bare -b dev "$o"
+          git push -q "$o" "$b:refs/heads/dev" "$h:refs/heads/change"
+          git clone -q "$o" "$RUNNER_TEMP/work"
+          echo "RANGE=$b..$h" >> "$GITHUB_ENV"
+      - name: Review it
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -uo pipefail
+          cd "$RUNNER_TEMP/work"
+          claude -p "/code-review ${{ matrix.effort }} --include-nits $RANGE" --model claude-opus-5-6 --effort ${{ matrix.effort }} \
+            --permission-mode auto --output-format json \
+            --settings '{"disableAllHooks":true,"disableSkillShellExecution":true}' \
+            --disallowedTools WebSearch WebFetch "Bash(curl:*)" "Bash(node:*)" "Bash(npm:*)" "Bash(npx:*)" "Bash(pnpm:*)" "Bash(pnpx:*)" "Bash(bun:*)" "Bash(sed:*)" "Bash(gh:*)" \
+            > "$RUNNER_TEMP/out.json"; echo "exit $?"
+          python3 "$GITHUB_WORKSPACE/places.py" "$RUNNER_TEMP/out.json"
