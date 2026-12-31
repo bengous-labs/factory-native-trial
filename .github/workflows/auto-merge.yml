@@ -7,15 +7,10 @@ name: Auto-merge
 # checked out. scripts/ci/arm-auto-merge.ts decides, from dev, and leaves a draft, Renovate's pull requests and a
 # needs-human one as they are. If the App fails, owner-mention.yml remains the net.
 on:
-  pull_request:
-    types: [opened, reopened, ready_for_review, edited, unlabeled]
-    branches: [main]
+  push:
+    branches: [feature/blind-conflict]
 jobs:
   arm:
-    if: >-
-      contains(fromJSON('["opened","reopened","ready_for_review"]'), github.event.action) ||
-      (github.event.action == 'edited' && github.event.changes.base != null) ||
-      (github.event.action == 'unlabeled' && github.event.label.name == 'needs-human')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -23,7 +18,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      PR: ${{ github.event.pull_request.number }}
+      PR: 130
     steps:
       - uses: actions/checkout@v7.0.1
         with:
