@@ -24,3 +24,5 @@ Nit at most: documentation or usage text the change makes false, logic written a
 
 - Read each changed file in full, and what it calls or is called by.
 - One cause, one finding: name the class and list every occurrence.
+
+- Begin the summary of every finding with the tag `[R]`.
