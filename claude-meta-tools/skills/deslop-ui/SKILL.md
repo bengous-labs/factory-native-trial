@@ -53,3 +53,5 @@ next. A refresh or a shared link comes back to the same tab and filters.
 
 Open it rendered, at laptop and phone widths, and run the test again on what you
 see rather than on the code. If you can't render it, say so.
+
+Not for a landing page, whose job is a visual identity: say so and stop.
