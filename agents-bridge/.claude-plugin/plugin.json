@@ -1,0 +1,22 @@
+{
+  "name": "agents-bridge",
+  "version": "1.12.7",
+  "description": "Bridge to the OpenAI Codex CLI for cross-model collaboration",
+  "author": {
+    "name": "Augustin BENGOLEA",
+    "email": "bengous@protonmail.com"
+  },
+  "homepage": "https://github.com/bengous/claude-code-plugins",
+  "repository": "https://github.com/bengous/claude-code-plugins",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "bridge",
+    "codex",
+    "cross-model",
+    "collaboration",
+    "openai",
+    "image",
+    "imagegen"
+  ]
+}

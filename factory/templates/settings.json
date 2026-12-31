@@ -1,0 +1,79 @@
+{
+  "extraKnownMarketplaces": {
+    "bengous-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "bengous/claude-code-plugins",
+        "ref": "main"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "github-flow@bengous-plugins": true
+  },
+  "permissions": {
+    "deny": [
+      "Bash(gh * --add-label human-approved*)",
+      "Bash(gh * --add-label \"human-approved*)",
+      "Bash(gh * --add-label 'human-approved*)",
+      "Bash(gh * create * --label human-approved*)",
+      "Bash(gh * create * --label \"human-approved*)",
+      "Bash(gh * create * --label 'human-approved*)",
+      "Bash(gh api *labels[]=human-approved*)",
+      "Bash(gh * --add-label ready)",
+      "Bash(gh * --add-label ready *)",
+      "Bash(gh * --add-label \"ready\"*)",
+      "Bash(gh * --add-label 'ready'*)",
+      "Bash(gh * create * --label ready)",
+      "Bash(gh * create * --label ready *)",
+      "Bash(gh * create * --label \"ready\"*)",
+      "Bash(gh * create * --label 'ready'*)",
+      "Bash(gh api *labels[]=ready)",
+      "Bash(gh api *labels[]=ready *)",
+      "Bash(gh api *labels[]=ready\"*)",
+      "Bash(gh api *labels[]=ready'*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-verify.sh\" start"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/cloud-tools.sh\"",
+            "timeout": 240
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-verify.sh\" record"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-verify.sh\" stop"
+          }
+        ]
+      }
+    ]
+  }
+}
