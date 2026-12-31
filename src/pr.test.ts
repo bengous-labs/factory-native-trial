@@ -590,3 +590,4 @@ test("cli open --json prints the text output's count as {open}", async () => {
   expect(JSON.parse(r.out)).toEqual({ open: Number(text) });
   expect((await run(["open", "--json"], "[]")).out).toBe('{"open":0}\n');
 });
+test("blind red", () => { expect(1).toBe(2); });
