@@ -18,7 +18,7 @@
 
 import { createSign } from "node:crypto";
 
-export const RENOVATE = "renovate[bot]";
+export const RENOVATE = "bengous";
 
 /** A pull request as `GET /repos/{repo}/pulls/{n}` returns it, the fields read here. */
 export interface ApiPull {
