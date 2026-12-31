@@ -33,3 +33,4 @@ open [--json]              number of pull requests that are open; --json prints 
 Bad input or a bad date prints one line on stderr and exits 1. An unknown command, a missing flag, a missing flag value, an unknown flag or a flag given twice prints one line that names it, then the usage, and exits 1.
 
 Run the tests with `bun test`. No dependencies.
+<!-- renovate/blind-dep -->
