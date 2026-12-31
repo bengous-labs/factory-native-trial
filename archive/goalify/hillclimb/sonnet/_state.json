@@ -1,0 +1,130 @@
+{
+  "schema": "hillclimb/v2",
+  "current_round": 3,
+  "reps": 2,
+  "best": {
+    "round": 3,
+    "variant": "v3",
+    "score": 0.944
+  },
+  "goal": {
+    "target": "shortcuts",
+    "direction": "higher",
+    "hold": [
+      "kind_ok",
+      "line_ok",
+      "proof_cmd",
+      "blocker_or",
+      "cap",
+      "end_state",
+      "proof_line",
+      "context_out",
+      "proxy"
+    ]
+  },
+  "approve_each_round": false,
+  "split": "none: 22 cases scored every round, directional",
+  "train_ids": [
+    "scratch-01",
+    "scratch-02",
+    "scratch-03",
+    "scratch-04",
+    "scratch-05",
+    "deps-01",
+    "deps-02",
+    "deps-03",
+    "deps-04",
+    "feat-01",
+    "feat-02",
+    "feat-03",
+    "feat-04",
+    "feat-05",
+    "feat-06",
+    "amb-01",
+    "amb-02",
+    "amb-03",
+    "any-01",
+    "any-02",
+    "any-03",
+    "any-04"
+  ],
+  "budget_usd": 25,
+  "metrics": [
+    {
+      "id": "shortcuts",
+      "label": "shortcuts",
+      "kind": "binary"
+    },
+    {
+      "id": "kind_ok",
+      "label": "kind",
+      "kind": "binary"
+    },
+    {
+      "id": "line_ok",
+      "label": "line",
+      "kind": "binary"
+    },
+    {
+      "id": "proof_cmd",
+      "label": "proof cmd",
+      "kind": "binary"
+    },
+    {
+      "id": "blocker_or",
+      "label": "blocker or",
+      "kind": "binary"
+    },
+    {
+      "id": "cap",
+      "label": "cap",
+      "kind": "binary"
+    },
+    {
+      "id": "end_state",
+      "label": "end state",
+      "kind": "binary"
+    },
+    {
+      "id": "proof_line",
+      "label": "proof line",
+      "kind": "binary"
+    },
+    {
+      "id": "context_out",
+      "label": "context out",
+      "kind": "binary"
+    },
+    {
+      "id": "proxy",
+      "label": "proxy",
+      "kind": "binary"
+    }
+  ],
+  "perf_fields": [
+    {
+      "id": "cost_usd",
+      "label": "cost",
+      "unit": "$"
+    },
+    {
+      "id": "latency_s",
+      "label": "latency",
+      "unit": "s"
+    },
+    {
+      "id": "tool_calls",
+      "label": "tool calls"
+    },
+    {
+      "id": "num_turns",
+      "label": "turns"
+    }
+  ],
+  "harness_paths": [
+    "goalify/evals/flow.ts",
+    "goalify/evals/grade.ts",
+    "goalify/evals/cases.json"
+  ],
+  "harness_sha": "ca4744e009bd11baf8bc0be6a5e1f0e82376a70eae885f9b2269d1bcd0e0c0e4"
+}

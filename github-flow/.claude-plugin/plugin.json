@@ -1,0 +1,25 @@
+{
+  "name": "github-flow",
+  "version": "4.0.2",
+  "description": "GitHub lifecycle through gh: agent-ready issues, review-ready PRs that show the change in diagrams, images and video, issue and PR triage, commit-push-PR in one step, and stacked PRs with gh stack",
+  "author": {
+    "name": "Augustin BENGOLEA",
+    "email": "bengous@protonmail.com"
+  },
+  "homepage": "https://github.com/bengous/claude-code-plugins",
+  "repository": "https://github.com/bengous/claude-code-plugins",
+  "license": "MIT",
+  "keywords": [
+    "github",
+    "gh",
+    "issue",
+    "triage",
+    "pull-request",
+    "linear-history",
+    "stacked-prs",
+    "worktree"
+  ],
+  "dependencies": [
+    "git"
+  ]
+}
