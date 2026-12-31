@@ -1,5 +1,5 @@
 ---
-allowed-tools: Bash(gh issue view:*), Bash(gh pr diff:*), Bash(gh pr view:*), Bash(gh api repos/*/pulls/*/comments*), Bash(gh api repos/*/pulls/*/reviews*), Bash(gh api repos/*/issues/*/comments*), Bash(gh api repos/*/issues/*/artifacts*), Bash(gh api repos/*/compare/*), Bash(gh api repos/*/pulls/*/commits*), Bash(gh api repos/*/commits/*/check-runs*), Bash(gh api repos/*/check-runs/*/annotations*), Read(./**)
+allowed-tools: Bash(gh issue view:*), Bash(gh pr diff:*), Bash(gh pr view:*), Bash(gh api repos/*/pulls/*/comments*), Bash(gh api repos/*/issues/*/comments*), Bash(gh api repos/*/issues/*/artifacts*), Bash(gh api repos/*/compare/*), Bash(gh api repos/*/pulls/*/commits*), Bash(gh api repos/*/commits/*/check-runs*), Bash(gh api repos/*/check-runs/*/annotations*), Read(./**)
 description: Code review a pull request
 disable-model-invocation: false
 ---

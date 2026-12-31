@@ -21,7 +21,7 @@ jobs:
   turn:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'cc/project-thread-bx05we-c41-base-q'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     # GitHub refuses this token a flip between draft and ready without contents: write. The job runs only the
     # script below: no checkout, no code of the pull request, no model.
     permissions:
@@ -140,7 +140,7 @@ jobs:
     # owner's token, which pull_request would hand to it.
     if: needs.turn.outputs.go == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     # The token that sends the round's trace, which only a run on dev reaches. The job names no other secret of the
     # environment, so the App's key stays out of it.
     # Read access only: this job hands the pull request's text to a model.
@@ -242,16 +242,17 @@ jobs:
             echo "effort=$effort"
             echo "target=$deep$REPO/pull/$PR"
           } >> "$GITHUB_OUTPUT"
-      # What Claude Code's own review below reads: the change since the last round that posted a comment, or the whole
-      # of it when there was none, or when dev came into the branch since, whose changes are not the author's.
+      # What Claude Code's own review below reads: the change since the last round, whose recap names its commit, or the
+      # whole of it when there was none, or when dev came into the branch since, whose changes are not the author's.
       - name: Fetch the change the native review reads
         id: range
         if: steps.start.outputs.started == 'true'
+        continue-on-error: true
         run: |
           set -euo pipefail
           from=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq .merge_base_commit.sha)
-          last=$(gh api --paginate "repos/$REPO/pulls/$PR/comments?per_page=100" \
-            --jq '.[] | select(.user.login == "github-actions[bot]" and .in_reply_to_id == null) | .original_commit_id' | tail -n1)
+          last=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- factory:round "))) | .commit_id' | tail -n1)
           if [ -n "$last" ]; then
             since=$(gh api "repos/$REPO/compare/$last...$HEAD" --jq .status)
             forked=$(gh api "repos/$REPO/compare/$BASE...$last" --jq .merge_base_commit.sha)
@@ -279,13 +280,13 @@ jobs:
             !**/.claude/agents/
       # Claude Code's own review looks first: it finds more bugs than the round alone, and calls many a detail important
       # (docs/repo-ops/review-exam.md). So what it finds is a list of leads, which the round below checks and judges:
-      # this step decides nothing, and a round runs without it when it fails.
+      # this step decides nothing, and the round runs without it when it, or a step that serves it, fails.
       - name: Have Claude Code's own review look first
         id: look
         uses: anthropics/claude-code-action@v1.0.298
-        if: steps.start.outputs.started == 'true'
+        if: steps.start.outputs.started == 'true' && steps.range.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 10
         env:
           CLAUDE_CODE_ENABLE_TELEMETRY: ${{ secrets.AXIOM_INGEST_TOKEN != '' && '1' || '0' }}
           OTEL_EXPORTER_OTLP_HEADERS: Authorization=Bearer ${{ secrets.AXIOM_INGEST_TOKEN }},x-axiom-dataset=claude-logs
@@ -304,12 +305,13 @@ jobs:
       - name: Hand its findings to the round
         id: leads
         if: steps.start.outputs.started == 'true'
+        continue-on-error: true
         env:
           LOOK: ${{ steps.look.outputs.execution_file }}
         run: |
           set -euo pipefail
           if [ -f "$LOOK" ]; then
-            jq -r '[.[] | select(.type == "result" and .subtype == "success")] | last | .result // empty' "$LOOK" > candidates.md
+            jq -r '[.[] | select(.type == "result" and .subtype == "success" and .is_error == false)] | last | .result // empty' "$LOOK" > candidates.md
           fi
           if grep -qs '[^[:space:]]' candidates.md; then
             echo "argument=--candidates candidates.md " >> "$GITHUB_OUTPUT"
@@ -346,7 +348,7 @@ jobs:
             --model claude-opus-5-6
             --effort ${{ steps.change.outputs.effort }}
             --settings '{"disableAllHooks":true,"disableSkillShellExecution":true,"claudeMdExcludes":["**/pr-head/**"]}'
-            --append-system-prompt "The root of the working directory is the base branch. The head of the pull request is checked out in pr-head/: read each changed file there, and give every path you return, in comments and in read, from the root of the repository, without the pr-head/ prefix. One command per call, from the root: no cd, no loop, no ; and no &&. gh as the command writes it, ls, cat, head, grep and find run, piped at most; git and sed are refused, use Read."
+            --append-system-prompt "The root of the working directory is the base branch. The head of the pull request is checked out in pr-head/: read each changed file there, and give every path you return, in comments and in read, from the root of the repository, without the pr-head/ prefix. One command per call, from the root: no cd, no loop, no ; and no &&. gh as the command writes it, ls, cat, head, grep and find run, piped at most; to read a file, use Read, not git or sed."
             --disallowedTools "WebSearch" "WebFetch" "Bash(curl:*)" "Bash(node:*)" "Bash(npm:*)" "Bash(npx:*)" "Bash(pnpm:*)" "Bash(pnpx:*)" "Bash(bun:*)" "Bash(sed:*)"
             --json-schema '{"type":"object","properties":{"findings":{"type":"integer","minimum":0},"nits":{"type":"integer","minimum":0},"comments":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":1},"body":{"type":"string"}},"required":["path","line","body"]}},"read":{"type":"array","items":{"type":"string"}},"issue":{"type":["integer","null"]},"round":{"type":"string","enum":["first","later"]}},"required":["findings","nits","comments","read","issue","round"]}'
   review:
@@ -356,7 +358,7 @@ jobs:
     # head's verdict from the moment the draft is marked ready until its review ends.
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     # The recap of the round, the flip back to draft and the label of a stop need write access, which no model
     # gets: this job runs none. GitHub refuses the flip without contents: write.
     permissions:
