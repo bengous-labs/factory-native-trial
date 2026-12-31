@@ -1,0 +1,125 @@
+name: Code Review
+# A trial of the review: the native /code-review looks first, then /pr-review checks what it brings back.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  read:
+    name: review (read)
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      BASE: ${{ github.event.pull_request.base.ref }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          fetch-depth: 1
+      - name: Read what the pull request changes
+        id: change
+        run: |
+          set -euo pipefail
+          set -f
+          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+          sensitive=$(gh api "repos/$REPO/contents/.github/deep-review-paths?ref=$BASE" --jq .content 2>/dev/null | base64 -d | awk '!/^#/ && NF {print $1}' || true)
+          effort=high
+          deep=""
+          while IFS= read -r f; do
+            for p in $sensitive; do
+              case "/$f" in "$p"*) effort=xhigh; deep="--deep " ;; esac
+            done
+          done <<<"$files"
+          # The two commits the native review compares: the head, and the commit of the base it started from.
+          from=$(gh api "repos/$REPO/compare/$BASE...$HEAD?per_page=1" --jq .merge_base_commit.sha)
+          git fetch --quiet --no-tags --depth=1 origin "$from" "$HEAD"
+          {
+            echo "effort=$effort"
+            echo "target=$deep$REPO/pull/$PR"
+            echo "range=$from..$HEAD"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr-head
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !**/.claude/skills/
+            !**/.claude/commands/
+            !**/.claude/agents/
+      - uses: anthropics/claude-code-action@v1.0.298
+        id: look
+        continue-on-error: true
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: "/code-review ${{ steps.change.outputs.effort }} --include-nits ${{ steps.change.outputs.range }}"
+          claude_args: |
+            --model claude-opus-5-6
+            --effort ${{ steps.change.outputs.effort }}
+            --settings '{"disableAllHooks":true,"disableSkillShellExecution":true,"claudeMdExcludes":["**/pr-head/**"]}'
+            --disallowedTools "WebSearch" "WebFetch" "Bash(curl:*)" "Bash(node:*)" "Bash(npm:*)" "Bash(npx:*)" "Bash(pnpm:*)" "Bash(pnpx:*)" "Bash(bun:*)" "Bash(sed:*)"
+            --json-schema '{"type":"object","properties":{"findings":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"line":{"type":"integer"},"summary":{"type":"string"},"failure_scenario":{"type":"string"},"severity":{"type":"string"}},"required":["file","line","summary","failure_scenario","severity"]}}},"required":["findings"]}'
+      - name: Hand its findings to the review
+        id: leads
+        if: always()
+        env:
+          LEADS: ${{ steps.look.outputs.structured_output }}
+          LOOK: ${{ steps.look.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          # The second action writes over the file of the first.
+          if [ -f "$LOOK" ]; then cp "$LOOK" "$RUNNER_TEMP/look.json"; fi
+          candidates=""
+          if jq -e '.findings | type == "array"' <<<"${LEADS:-null}" > /dev/null 2>&1; then
+            jq '.findings' <<<"$LEADS" > candidates.json
+            candidates="--candidates candidates.json "
+          else
+            echo "::warning::The native review brought nothing back: the round goes on without it."
+          fi
+          echo "arg=$candidates" >> "$GITHUB_OUTPUT"
+      - uses: anthropics/claude-code-action@v1.0.298
+        id: review
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: "/pr-review --comment ${{ steps.leads.outputs.arg }}${{ steps.change.outputs.target }}"
+          claude_args: |
+            --model claude-opus-5-6
+            --effort ${{ steps.change.outputs.effort }}
+            --settings '{"disableAllHooks":true,"disableSkillShellExecution":true,"claudeMdExcludes":["**/pr-head/**"]}'
+            --append-system-prompt "The root of the working directory is the base branch. The head of the pull request is checked out in pr-head/: read each changed file there, and give every path you return, in comments and in read, from the root of the repository, without the pr-head/ prefix. One command per call, from the root: no cd, no loop, no ; or &&. Of the shell, gh as the command writes it, ls, cat, head, grep and find, piped at most, are allowed; git and sed are refused: use Read."
+            --disallowedTools "WebSearch" "WebFetch" "Bash(curl:*)" "Bash(node:*)" "Bash(npm:*)" "Bash(npx:*)" "Bash(pnpm:*)" "Bash(pnpx:*)" "Bash(bun:*)" "Bash(sed:*)"
+            --json-schema '{"type":"object","properties":{"findings":{"type":"integer","minimum":0},"nits":{"type":"integer","minimum":0},"comments":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":1},"body":{"type":"string"}},"required":["path","line","body"]}},"read":{"type":"array","items":{"type":"string"}},"issue":{"type":["integer","null"]},"round":{"type":"string","enum":["first","later"]}},"required":["findings","nits","comments","read","issue","round"]}'
+      - name: What each step took
+        if: always()
+        env:
+          LOOK: ${{ runner.temp }}/look.json
+          REVIEW: ${{ steps.review.outputs.execution_file }}
+          VERDICT: ${{ steps.review.outputs.structured_output }}
+        run: |
+          for f in "$LOOK" "$REVIEW"; do
+            echo "== $f"
+            [ -f "$f" ] || continue
+            jq -c '[.[]? | select(.type == "result")] | last | {subtype, duration_ms, num_turns, total_cost_usd, usage, modelUsage, denials: [.permission_denials[]? | {tool_name, input: (.tool_input | tostring | .[0:160])}]}' "$f" || true
+            jq -c '[.[]? | select(.type == "system" and .subtype == "init")] | first | {claude_code_version, model, permissionMode}' "$f" || true
+            jq -r '[.[]? | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") | .name] | group_by(.) | map("\(.[0]) \(length)") | join(", ")' "$f" || true
+            jq -r '[.[]? | tostring | select(test("REVIEW.md wasn.t followed|review instructions"))] | length' "$f" || true
+          done
+          echo "== candidates"; if [ -f candidates.json ]; then jq -c '[.[] | {file, line, severity, summary: (.summary | .[0:200])}]' candidates.json; fi
+          echo "== verdict"; jq -c '{findings, nits, comments: [.comments[] | {path, line, body: (.body | .[0:260])}], read: (.read | length), round}' <<<"${VERDICT:-null}" || true

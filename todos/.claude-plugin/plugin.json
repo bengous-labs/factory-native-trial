@@ -1,0 +1,42 @@
+{
+  "name": "todos",
+  "version": "1.5.0",
+  "description": "Shows the repository's TODOs in a scrolling band above the prompt, newest first: TODO.md items, TODO/FIXME/HACK code comments dated with git blame, and the findings agents record with todos-finding for a batch review; a Mine filter, issue links, picks put in the prompt for Claude, and a toast when one is added",
+  "author": {
+    "name": "Augustin BENGOLEA",
+    "email": "bengous@protonmail.com"
+  },
+  "homepage": "https://github.com/bengous/claude-code-plugins/tree/main/todos",
+  "repository": "https://github.com/bengous/claude-code-plugins",
+  "license": "MIT",
+  "keywords": ["todo", "fixme", "findings", "git-blame", "mod", "function-hooks", "band"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "show_on_start": {
+      "type": "boolean",
+      "title": "Show at session start",
+      "description": "Open the band when a session starts in a git repository that has TODOs. /todos opens it either way.",
+      "default": true
+    },
+    "rows": {
+      "type": "number",
+      "title": "Rows",
+      "description": "How many TODOs the band shows at once, the rest a scroll away; it shows fewer in a short terminal.",
+      "default": 8,
+      "min": 1,
+      "max": 30
+    },
+    "markers": {
+      "type": "string",
+      "title": "Comment markers",
+      "description": "Words that mark a TODO when they open a code comment, separated by commas.",
+      "default": "TODO,FIXME,HACK"
+    },
+    "mine_only": {
+      "type": "boolean",
+      "title": "Only my TODOs",
+      "description": "Start each session with the band filtered to TODOs whose git author is you, or that are not committed yet. The band's Mine and All buttons switch it.",
+      "default": false
+    }
+  }
+}

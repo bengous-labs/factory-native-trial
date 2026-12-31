@@ -1,0 +1,51 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "baseBranchPatterns": ["dev"],
+  "rangeStrategy": "pin",
+  "minimumReleaseAge": "3 days",
+  "automerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": true,
+  "rebaseWhen": "conflicted",
+  "packageRules": [
+    {
+      "description": "A major waits for the owner: no auto-merge, and a label that names it.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "addLabels": ["major"]
+    },
+    {
+      "description": "A replacement brings another package: a label that names it, which keeps the owner gate's classifier on it.",
+      "matchUpdateTypes": ["replacement"],
+      "addLabels": ["replacement"]
+    },
+    {
+      "description": "Every update under .github/ (the workflows' actions, the tools .github/factory/mise.lock pins) touches a path of CODEOWNERS and waits for the owner's label and his Approve: they come in one pull request a week, and Renovate leaves it alone between two windows, since each push takes his approval off. A major stays apart, under the rule above.",
+      "matchFileNames": [".github/**"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "factory tooling",
+      "schedule": ["* 0-5 * * 1"],
+      "updateNotScheduled": false
+    },
+    {
+      "description": "Every update of the root package.json waits for the owner, on the tier floor: they come in one pull request a week, so that no two of them rewrite bun.lock against each other, and Renovate leaves it alone between two windows, since each push takes his approval off. A major stays apart, under the rule above.",
+      "matchFileNames": ["package.json"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "root dependencies",
+      "schedule": ["* 0-5 * * 1"],
+      "updateNotScheduled": false
+    },
+    {
+      "description": "factory/templates/ holds the trial repository's files as they ran there: an update is played in the trial first, then copied by hand.",
+      "matchFileNames": ["factory/templates/**"],
+      "enabled": false
+    },
+    {
+      "description": "archive/ holds retired plugins as they were: nothing there is installed or shipped, so nothing there is updated.",
+      "matchFileNames": ["archive/**"],
+      "enabled": false
+    }
+  ]
+}
