@@ -1,0 +1,435 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Git & Output
+  // ─────────────────────────────────────────────────────────────────────────
+  // No signature on commits and pull requests. Not `false`, which would also drop
+  // the Claude-Session trailer: conflict.yml knows a factory pull request by it.
+  "attribution": { "commit": "", "pr": "" },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Model & Thinking
+  // ─────────────────────────────────────────────────────────────────────────
+  "model": "opus",                    // Default model for new conversations
+  "alwaysThinkingEnabled": true,      // Extended thinking for complex tasks
+  "hasOpusPlanDefault": true,         // Use Opus for planning mode
+  "autoUpdates": true,
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Plugins
+  // ─────────────────────────────────────────────────────────────────────────
+  //
+  // Root AGENTS.md delegates plugin authoring to /plugin-dev; declare it so
+  // contributors get it. The claude-code-guide agent is built in, not a plugin.
+  //
+  // github-flow carries the pr and issue skills CLAUDE.md names, at its
+  // released version (main), as the factory installs it in every repository.
+  //
+  "extraKnownMarketplaces": {
+    "bengous-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "bengous/claude-code-plugins",
+        "ref": "main"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "plugin-dev@claude-plugins-official": true,
+    "github-flow@bengous-plugins": true
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // MCP
+  // ─────────────────────────────────────────────────────────────────────────
+  //
+  // Approve the repo-declared docs server (root .mcp.json) without a prompt.
+  //
+  "enabledMcpjsonServers": [
+    "claude-code-docs"
+  ],
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Worktrees
+  // ─────────────────────────────────────────────────────────────────────────
+  //
+  // The root's installed dependencies, linked from the main checkout into a
+  // new worktree: Claude Code links them at --worktree and EnterWorktree, the
+  // agent-hooks kit's SessionStart in a worktree the desktop Code tab
+  // creates, which ignores this setting. pinpoint's and atlas's stay
+  // out: scripts/gates/run-gates.ts installs them in each worktree, and
+  // through a link that install would rewrite the main checkout's.
+  //
+  "worktree": {
+    "symlinkDirectories": [
+      "node_modules"
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Hooks - SessionStart checks
+  // ─────────────────────────────────────────────────────────────────────────
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/claude-code-types.ts\"",
+            "timeout": 10,
+            "statusMessage": "Checking the plugin API types..."
+          },
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-sweep.ts\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/setup-check.sh\" --quiet"
+          },
+          {
+            // A cloud session alone: the clone's setup.sh when the environment's cache ran another, up to 120 s, then
+            // the tools of mise.lock, which its environment cannot install before the clone.
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/cloud-tools.sh\"",
+            "timeout": 240
+          },
+          {
+            // The factory's verify hook, in a cloud session alone: it records the working tree the session starts from.
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-verify.sh\" start"
+          },
+          {
+            // A first run clones the private repository .private.env names.
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/private-sync.ts\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        // The pre-commit job block-settings-json is the authority; this only
+        // surfaces the same rule at edit time instead of at commit time.
+        "matcher": "Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-settings-json.ts\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        // The factory's workflows take a label written with the owner's token
+        // as the owner's, and a session here writes with it.
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-owner-labels.ts\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        // A model judges each commit message before the commit runs.
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "prompt",
+            "if": "Bash(git commit *)",
+            "continueOnBlock": true,
+            "prompt": "You check the message of a git commit before it runs. Allow at once any command that runs no git commit. A commit message says what the code does now, and why, as facts a reader can check on this commit alone, years later. How the change came about and how it was checked belong in the pull request.\nRefuse the commit when a passage of its message does one of these:\n- explains the change by what produced it: a review, an audit, their findings, a round of feedback, a session, a conversation, a person's decision or request, a plan step or decision label;\n- reports a check as an event: a test seen red before the fix, before and after numbers, a check in a browser, a run id, an eval score, who reviewed the change.\nAllow: the defect itself, even told in the past tense as what the old code did; what a test feeds in, asserts or cannot see; a measured fact about a dependency or platform that explains the code; a bare issue or pull request number; a trailer that names the session or an author; what a prompt, a skill, a script, a check or a review of the repository says or does, told as its behaviour and not as something that happened once; the words review, audit or session when the change itself is about that thing.\nThe message is what the command's -m, --trailer and heredoc values carry. Allow a command whose message you cannot read.\nWhen you refuse, quote each passage and say it belongs in the pull request."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        // Applies oxlint's safe fixes to the file just written and formats it
+        // (oxfmt, shfmt), and hands the diff back to the agent. Never blocks.
+        // A finding it leaves waits for the gates of the Stop hook below.
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-on-edit.ts\"",
+            "timeout": 30,
+            "statusMessage": "Formatting..."
+          }
+        ]
+      },
+      {
+        // The factory's verify hook, which acts in a cloud session alone: it
+        // records the working tree each time the verify skill runs.
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-verify.sh\" record"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        // Runs the gates in the session's checkout and blocks the end of the
+        // turn, once, while one is red. It leaves a cloud session to the
+        // verify hook below.
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-gates.ts\"",
+            "timeout": 240,
+            "statusMessage": "Running the gates..."
+          }
+        ]
+      },
+      {
+        // In a cloud session: sends it back to the verify skill while its
+        // working tree differs from the one it started from and from the one
+        // verify last saw, then publishes its branch as a pull request once a
+        // fork of the session says the work is finished.
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-publish.ts\"",
+            "timeout": 900
+          }
+        ]
+      },
+      {
+        // Wakes the session while a review thread of its branch's pull request
+        // waits on its answer; on the owner's machine it first waits, in the
+        // background, for the round's recap on the head.
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/review-threads.ts\"",
+            "async": true,
+            "asyncRewake": true,
+            "timeout": 1500
+          }
+        ]
+      }
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Permissions
+  // ─────────────────────────────────────────────────────────────────────────
+  //
+  // Sorted by reversibility: allow what stays on this machine or git undoes,
+  // ask before what git cannot undo, deny secrets, system damage and the
+  // labels the owner alone puts on. No rule here guards a push: a ruleset
+  // refuses every direct push to dev, and the owner's machine carries a global
+  // guard-git-push hook that refuses a push to main of a public repository.
+  //
+  "permissions": {
+    // Reversible and local: run without confirmation
+    "allow": [
+      // Reads of the tree
+      "Bash(tree:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(find:*)",
+      "Bash(grep:*)",
+
+      // Reads of the system's packages (Arch Linux)
+      "Bash(pacman -Q:*)",   // Query installed packages
+      "Bash(pacman -Ss:*)",  // Search repos
+      "Bash(pacman -Si:*)",  // Package info
+      "Bash(pacman -Ql:*)",  // List package files
+
+      // Reads of GitHub
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list *)",
+
+      // Reads of the web, for documentation
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:code.claude.com)",
+      "WebFetch(domain:www.npmjs.com)",
+
+      // Edits of the tree, which git shows and undoes
+      "Bash(mkdir:*)",
+      "Bash(mv:*)",
+      "Bash(cp:*)",
+      "Bash(chmod:*)",
+      "Bash(sed:*)",
+
+      // The gates and the suites a session runs on its change before a push.
+      "Bash(bun ./scripts/gates/run-gates.ts *)",
+      "Bash(bun test *)",
+
+      // Blankets that also reach past this machine (a publish, an install, a
+      // POST): kept as they are until a measured use narrows them.
+      "Bash(npm:*)",
+      "Bash(pnpm:*)",
+      "Bash(npx:*)",
+      "Bash(pnpx:*)",
+      "Bash(node:*)",
+      "Bash(curl:*)"
+    ],
+
+    // What git cannot undo: ask first
+    "ask": [
+      "Bash(pacman -S:*)",   // Install packages
+      "Bash(pacman -U:*)",   // Install local packages
+      "Bash(pacman -R:*)"    // Remove packages
+    ],
+
+    // ─────────────────────────────────────────────────────────────────────
+    // DENY LIST - Security-critical operations
+    // ─────────────────────────────────────────────────────────────────────
+    //
+    // These commands are NEVER allowed, even with confirmation.
+    // Organized by category for maintainability.
+    //
+    "deny": [
+      // ═══════════════════════════════════════════════════════════════════
+      // Secret/Password Managers
+      // ═══════════════════════════════════════════════════════════════════
+      "Bash(pass :*)",
+      "Bash(pass)",
+      "Bash(bw get:*)",       // Bitwarden CLI
+      "Bash(bw get)",
+      "Bash(bw list:*)",
+      "Bash(bw list)",
+      "Bash(bw export:*)",
+      "Bash(bw export)",
+      "Bash(secret-tool :*)", // GNOME keyring
+      "Bash(secret-tool)",
+      "Bash(keyctl :*)",      // Linux kernel keyring
+      "Bash(keyctl)",
+
+      // ═══════════════════════════════════════════════════════════════════
+      // Encryption/Decryption Tools
+      // ═══════════════════════════════════════════════════════════════════
+      "Bash(age -d :*)",
+      "Bash(age -d)",
+      "Bash(age --decrypt:*)",
+      "Bash(gpg -d :*)",
+      "Bash(gpg -d)",
+      "Bash(gpg --decrypt:*)",
+      "Bash(sops -d :*)",
+      "Bash(sops -d)",
+      "Bash(sops --decrypt:*)",
+      "Bash(openssl enc -d:*)",
+      "Bash(ansible-vault decrypt:*)",
+      "Bash(vault :*)",       // HashiCorp Vault
+      "Bash(vault)",
+
+      // ═══════════════════════════════════════════════════════════════════
+      // Environment & Credential Inspection
+      // ═══════════════════════════════════════════════════════════════════
+      "Bash(env :*)",
+      "Bash(env)",
+      "Bash(printenv :*)",
+      "Bash(printenv)",
+      "Bash(export -p :*)",
+      "Bash(export -p)",
+      "Bash(set :*)",
+      "Bash(set)",
+      "Bash(declare -p:*)",
+      "Bash(history :*)",
+      "Bash(fc -l:*)",
+
+      // ═══════════════════════════════════════════════════════════════════
+      // Cloud & Infrastructure Credentials
+      // ═══════════════════════════════════════════════════════════════════
+      "Bash(aws configure list:*)",
+      "Bash(aws configure get:*)",
+      "Bash(gcloud auth :*)",
+      "Bash(gcloud auth)",
+      "Bash(kubectl config view :*)",
+      "Bash(kubectl config view)",
+      "Bash(docker secret :*)",
+      "Bash(docker secret)",
+      "Bash(git config --get credential :*)",
+      "Bash(git config --get credential)",
+      "Bash(ssh-add -L :*)",
+      "Bash(ssh-add -L)",
+      "Bash(ssh-add -l:*)",
+
+      // ═══════════════════════════════════════════════════════════════════
+      // Sensitive File Reads (via Read tool)
+      // ═══════════════════════════════════════════════════════════════════
+      "Read(~/.ssh/id_*)",
+      "Read(~/.ssh/*_key)",
+      "Read(~/.netrc)",
+      "Read(~/.npmrc)",
+      "Read(~/.pypirc)",
+      "Read(~/.git-credentials)",
+      "Read(~/.aws/credentials)",
+      "Read(~/.aws/config)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.kube/config)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.pgpass)",
+      "Read(~/.my.cnf)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.password-store/**)",
+      "Read(~/.config/age/**)",
+
+      // Project secrets
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(!.env.example)",
+      "Read(**/secrets.yml)",
+      "Read(**/secrets.yaml)",
+      "Read(**/vault.yml)",
+      "Read(**/vault.yaml)",
+      "Read(**/credentials.json)",
+      "Read(./secrets/**)",
+
+      // ═══════════════════════════════════════════════════════════════════
+      // Destructive System Commands
+      // ═══════════════════════════════════════════════════════════════════
+      "Bash(sudo:*)",
+      "Bash(mkfs:*)",
+      "Bash(fdisk:*)",
+      "Bash(parted:*)",
+      "Bash(shutdown:*)",
+      "Bash(reboot:*)",
+      "Bash(chown -R:*)",
+
+      // ═══════════════════════════════════════════════════════════════════
+      // The owner's labels
+      // ═══════════════════════════════════════════════════════════════════
+      // human-approved clears the owner gate of a pull request, ready starts
+      // a cloud session on an issue: the owner puts them on, on GitHub. These
+      // rules stop the usual spellings of gh and gh api; guard-owner-labels.ts
+      // reads the rest of the command line. factory/templates/settings.json
+      // holds the same list.
+      "Bash(gh * --add-label human-approved*)",
+      "Bash(gh * --add-label \"human-approved*)",
+      "Bash(gh * --add-label 'human-approved*)",
+      "Bash(gh * create * --label human-approved*)",
+      "Bash(gh * create * --label \"human-approved*)",
+      "Bash(gh * create * --label 'human-approved*)",
+      "Bash(gh api *labels[]=human-approved*)",
+      // ready is a common word: each rule ends where the label does.
+      "Bash(gh * --add-label ready)",
+      "Bash(gh * --add-label ready *)",
+      "Bash(gh * --add-label \"ready\"*)",
+      "Bash(gh * --add-label 'ready'*)",
+      "Bash(gh * create * --label ready)",
+      "Bash(gh * create * --label ready *)",
+      "Bash(gh * create * --label \"ready\"*)",
+      "Bash(gh * create * --label 'ready'*)",
+      "Bash(gh api *labels[]=ready)",
+      "Bash(gh api *labels[]=ready *)",
+      "Bash(gh api *labels[]=ready\"*)",
+      "Bash(gh api *labels[]=ready'*)"
+    ]
+  }
+}

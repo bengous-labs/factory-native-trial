@@ -1,0 +1,21 @@
+{
+  "name": "claude-orchestration",
+  "version": "2.8.4",
+  "description": "Parallel multi-agent orchestration for complex features with Task-based coordination and git-wt --stack worktree isolation",
+  "author": {
+    "name": "Augustin BENGOLEA",
+    "email": "bengous@protonmail.com"
+  },
+  "homepage": "https://github.com/bengous/claude-code-plugins",
+  "repository": "https://github.com/bengous/claude-code-plugins",
+  "license": "MIT",
+  "keywords": [
+    "orchestration",
+    "workflow",
+    "automation",
+    "multi-agent",
+    "delegation",
+    "git-worktree",
+    "stack"
+  ]
+}
