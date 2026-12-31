@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        include: [{"case": "c13", "pr": 873, "base": "773da106efc66c8dab6960245c4dda3c89e38fd5", "head": "f00430abe9b4b13e1ec2db2bbcce7988fd2f22df", "effort": "high"}, {"case": "c23", "pr": 883, "base": "126c04d1af90d00d1401ca5b837f641e63139bdc", "head": "7b10728c6a2a46ef186e4f08312cbc8b6740b94f", "effort": "xhigh"}]
+        include: [{"case": "c13", "pr": 873, "base": "773da106efc66c8dab6960245c4dda3c89e38fd5", "head": "f00430abe9b4b13e1ec2db2bbcce7988fd2f22df", "effort": "high"}]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -59,4 +59,4 @@ jobs:
             --settings '{"disableAllHooks":true,"disableSkillShellExecution":true}' \
             --disallowedTools WebSearch WebFetch "Bash(curl:*)" "Bash(node:*)" "Bash(npm:*)" "Bash(npx:*)" "Bash(pnpm:*)" "Bash(pnpx:*)" "Bash(bun:*)" "Bash(sed:*)" "Bash(gh:*)" \
             > "$RUNNER_TEMP/out.json"; echo "exit $?"
-          python3 "$GITHUB_WORKSPACE/places.py" "$RUNNER_TEMP/out.json"
+          python3 "$GITHUB_WORKSPACE/places.py" "$RUNNER_TEMP/out.json" ${{ matrix.case == 'c13' && 'show' || '' }}
