@@ -1,0 +1,20 @@
+{
+  "name": "claude-meta-tools",
+  "version": "9.0.0",
+  "description": "Hand off intent with meta-prompt, delegate verifiable outcomes with mission, expand the scope with ambition, or write a product's /verify and prove it on its past bugs with verify-creator",
+  "author": {
+    "name": "Augustin BENGOLEA",
+    "email": "bengous@protonmail.com"
+  },
+  "homepage": "https://github.com/bengous/claude-code-plugins/tree/main/claude-meta-tools",
+  "repository": "https://github.com/bengous/claude-code-plugins",
+  "license": "Apache-2.0",
+  "keywords": [
+    "prompt",
+    "meta-prompt",
+    "handoff",
+    "ambition",
+    "mission",
+    "verify"
+  ]
+}

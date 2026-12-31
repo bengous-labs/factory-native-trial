@@ -1,0 +1,95 @@
+# Claude Code - track project config, ignore personal/runtime state
+.claude/memory.json
+.claude/settings.local.json
+.claude/exports/
+.claude/rebase/
+.t-plan/
+# A directory, or the link .claude/hooks/private-sync.ts makes into the private repository
+plans
+
+# The private repository nested in the project, the file that names it, and the link into its scratch/
+/.private/
+/.private.env
+/.scratch
+
+# Node/Bun. No trailing slash: a worktree's link to the main checkout's node_modules is a file to git.
+node_modules
+
+# Claude Code writes one at a mod's root, when it has none, at each --plugin-dir load; it extends the untracked
+# .claude-plugin/types/ and names no Bun type. Every mod tracks its own tsconfig.json, which no ignore pattern
+# affects, so Claude Code writes none and type-aware linting reads the same one on every machine.
+/*/tsconfig.json
+
+# The reports scripts/ci/flaky-report.ts writes in CI
+flaky-reports/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# Temp files
+*.tmp
+*.bak
+*.log
+
+# Local working drafts
+.issues/
+.ideas/
+docs/superpowers/specs/
+
+# Claude Code sandbox bind mounts
+# The sandbox enforces denyWithinAllow by creating empty read-only files
+# and mounting them as ro bind mounts at protected paths. These exist only
+# during Claude Code sessions and cannot be deleted (they are mount points).
+/HEAD
+/config
+/hooks
+/objects
+/refs
+/.bash_profile
+/.bashrc
+/.profile
+/.zprofile
+/.zshrc
+/.gitconfig
+/.ripgreprc
+
+# External reference repos (submodules tracked, ignore stray zips)
+*.zip
+.external/
+
+# Personal task list, read from disk by the todos plugin
+/TODO.md
+
+# Personal idea notes, beside TODO.md
+/IDEAS.md
+
+# Eval runs (.claude/hillclimb/<flow>/): derived and bulk output stays out; _state.json, results.jsonl and errors.jsonl are kept
+.claude/hillclimb/**/traces/
+.claude/hillclimb/**/ref/
+.claude/hillclimb/**/report.html
+.claude/hillclimb/**/state.json
+.claude/hillclimb/**/trajectory/
+.claude/hillclimb/**/progress.txt
