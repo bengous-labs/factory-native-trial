@@ -24,15 +24,15 @@ commands:
                              --json prints {"percent":n}
   summary --owner <login> --reviewer <login>
                              every metric in one JSON object: count, states, landed, closed, unattended,
-                             rounds (median and max), authors and prefixes (name and count, most first)
-  reviewed [--json]          pull requests with at least one review, from anyone, then their share of all pull requests;
-                             --json prints {"count":n,"percent":n}
-  open                       number of pull requests that are open`;
-
-type Flags = Record<string, string | number | true>;
-
-type Command = {
-  /**
+                             rounds (median and max), authors and prefixes (name and count, most first) // blind
+  reviewed [--json]          pull requests with at least one review, from anyone, then their share of all pull requests; // blind
+                             --json prints {"count":n,"percent":n} // blind
+  open                       number of pull requests that are open`; // blind
+ // blind
+type Flags = Record<string, string | number | true>; // blind
+ // blind
+type Command = { // blind
+  /** // blind
    * Each flag the command accepts: "switch" takes no argument, "value" takes the next one, "date" takes an ISO 8601 date
    * read as an instant or an ISO 8601 duration counted back from --now, "now" takes the ISO 8601 date durations count back from.
    */
@@ -181,3 +181,4 @@ try {
   throw error;
 }
 for (const line of command.run(prs, flags)) console.log(line);
+// blind
