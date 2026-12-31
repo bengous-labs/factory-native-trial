@@ -1,0 +1,402 @@
+{
+  "name": "bengous-plugins",
+  "owner": {
+    "name": "Augustin BENGOLEA",
+    "email": "bengous@protonmail.com"
+  },
+  "renames": {
+    "context-management": null,
+    "design-studio": null,
+    "goalify": null,
+    "mermaid-diagrams": null,
+    "plugin-cache-sync": null,
+    "research-tools": null,
+    "software-craft": null,
+    "vellum": null
+  },
+  "plugins": [
+    {
+      "name": "git",
+      "description": "Local history without an editor: commit with an optional issue-closing trailer, interactive rebase, squash by pattern or hash, GPG re-signing of past commits",
+      "version": "2.0.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "git",
+        "commit",
+        "rebase",
+        "squash",
+        "history"
+      ],
+      "source": "./git"
+    },
+    {
+      "name": "github-flow",
+      "description": "GitHub lifecycle through gh: agent-ready issues, review-ready PRs that show the change in diagrams, images and video, issue and PR triage, and stacked PRs with gh stack",
+      "version": "5.0.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "github",
+        "gh",
+        "issue",
+        "triage",
+        "pull-request",
+        "merge",
+        "linear-history"
+      ],
+      "source": "./github-flow"
+    },
+    {
+      "name": "repo-bootstrap",
+      "description": "One-shot setup of a GitHub repository for coding agents: one check on every pull request, a trunk no one pushes to, pull requests that merge themselves once green, and a proof that a red one stays out",
+      "version": "2.0.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "github",
+        "setup",
+        "agents",
+        "rulesets",
+        "branch-protection",
+        "auto-merge",
+        "ci"
+      ],
+      "source": "./repo-bootstrap"
+    },
+    {
+      "name": "code-quality",
+      "description": "Turn a mistake that must not come back into a control that fails on it: architecture, types, a lint, a test, then a hook",
+      "version": "3.0.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "code-quality",
+        "lint",
+        "tests",
+        "hooks"
+      ],
+      "source": "./code-quality"
+    },
+    {
+      "name": "claude-meta-tools",
+      "description": "Agree on an outcome and its proof in plan mode, then have it done, with mission, go past what you would have asked for with ambition, write a product's /verify and prove it on its past bugs with verify-creator, or keep AI slop out of product UI with deslop-ui",
+      "version": "10.0.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "Apache-2.0",
+      "keywords": [
+        "prompt",
+        "mission",
+        "handoff"
+      ],
+      "source": "./claude-meta-tools"
+    },
+    {
+      "name": "claude-settings-manager",
+      "description": "Manage Claude Code settings with JSONC support",
+      "version": "3.0.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "settings",
+        "jsonc",
+        "comments",
+        "configuration",
+        "hooks",
+        "lefthook",
+        "husky"
+      ],
+      "source": "./claude-settings-manager"
+    },
+    {
+      "name": "agents-bridge",
+      "description": "Bridge to the OpenAI Codex CLI for cross-model collaboration",
+      "version": "2.0.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "agents",
+        "bridge",
+        "codex",
+        "cross-model",
+        "collaboration",
+        "openai",
+        "image",
+        "imagegen"
+      ],
+      "source": "./agents-bridge"
+    },
+    {
+      "name": "understanding",
+      "description": "Understand a topic, a bug, a Claude Code workflow, or the last reply: minimal explanations, root-cause diagnosis, execution traces, layered recaps",
+      "version": "2.0.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "explain",
+        "troubleshoot",
+        "diagnosis",
+        "pedagogy",
+        "investigation",
+        "workflow-trace"
+      ],
+      "source": "./understanding"
+    },
+    {
+      "name": "git-sweep",
+      "description": "Git branch and worktree cleanup that proves a branch is contained before deleting it and reports what it kept and why: an interactive sweep that asks first, and an unattended one that frees finished agent worktrees and archives abandoned agent branches under refs/archive/",
+      "version": "3.7.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "git",
+        "branches",
+        "worktrees",
+        "cleanup",
+        "sweep",
+        "prune",
+        "squash-merge"
+      ],
+      "source": "./git-sweep"
+    },
+    {
+      "name": "clean-comments",
+      "description": "Audit and clean code comments: protects why/constraint comments, hunts comments that lie",
+      "version": "1.1.7",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "comments",
+        "code-quality",
+        "audit",
+        "stale-comments",
+        "cleanup"
+      ],
+      "source": "./clean-comments"
+    },
+    {
+      "name": "architecture-audit",
+      "description": "Architecture audit that grants the existing code no authority: derive the requirements, design the minimal from-scratch architecture, then classify every component KEEP / SIMPLIFY / REPLACE / DELETE",
+      "version": "1.0.1",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "architecture",
+        "audit",
+        "greenfield",
+        "rewrite",
+        "simplification",
+        "technical-debt"
+      ],
+      "source": "./architecture-audit"
+    },
+    {
+      "name": "todos",
+      "description": "Shows the repository's TODOs in a scrolling band above the prompt, newest first: TODO.md items, TODO/FIXME/HACK code comments dated with git blame, and the findings agents record with todos-finding for a batch review; a Mine filter, issue links, picks put in the prompt for Claude, and a toast when one is added",
+      "version": "1.5.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "todo",
+        "fixme",
+        "git-blame",
+        "mod",
+        "function-hooks",
+        "band"
+      ],
+      "source": "./todos"
+    },
+    {
+      "name": "secret-pane",
+      "description": "Claude asks for a secret in a masked box and gets a placeholder: the value stays in the session's memory, becomes real only inside a Bash command, is hidden again in every Bash and Read result and in the prompt, and never reaches the transcript; the mod writes nothing to disk",
+      "version": "0.3.5",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "secret",
+        "token",
+        "credential",
+        "redact",
+        "mod",
+        "function-hooks",
+        "pane"
+      ],
+      "source": "./secret-pane"
+    },
+    {
+      "name": "agent-hooks",
+      "description": "Quality hooks for Claude Code that a repository opts into with one config file at the top of its git checkout: fixers run on the text before each write, silent when one fails, and Stop lanes check only the files the session changed, with a green cache and a loop guard that lets a stuck turn end",
+      "version": "3.2.1",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "hooks",
+        "stop-hook",
+        "lint",
+        "format",
+        "session-scope"
+      ],
+      "source": "./agent-hooks"
+    },
+    {
+      "name": "pinpoint",
+      "description": "Point at your running app and talk to Claude: the session's address serves the app with an overlay that picks an element by a click or a zone by a drag, takes a quick label or a note, and keeps each selection in a batch you send at once; the batch reaches the session as a prompt, each element described by its selector, role, accessible name, box and styles, each zone with an image of it",
+      "version": "0.5.9",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "browser",
+        "overlay",
+        "dev-server",
+        "proxy",
+        "feedback",
+        "mod",
+        "function-hooks"
+      ],
+      "source": "./pinpoint"
+    },
+    {
+      "name": "atlas",
+      "description": "Interactive architecture maps in the browser: zones and bricks laid out by ELK, overview arrows routed by libavoid, typed data files checked by a script, and open points discussed in threads between you and the agent; /atlas:board serves a map's page beside your session and hands what you select there to the agent; /atlas:init draws a repository's first map, each claim citing its lines",
+      "version": "0.2.5",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "architecture",
+        "map",
+        "diagram",
+        "elk",
+        "libavoid",
+        "browser",
+        "open-points"
+      ],
+      "source": "./atlas"
+    },
+    {
+      "name": "griller",
+      "description": "A grill where you answer before you see Claude's recommendation: Claude writes each round of questions in its reply, the chat hides every recommendation, and a pane beside it collects your answers and shows a recommendation only when you peek at it",
+      "version": "0.1.4",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "grill",
+        "interview",
+        "decision",
+        "anchoring",
+        "mod",
+        "function-hooks",
+        "pane"
+      ],
+      "source": "./griller"
+    },
+    {
+      "name": "architecture-map",
+      "description": "Interactive map of a codebase's architecture: every file drawn to scale, every dependency judged by the rules you state, proposed trees to compare, journeys played step by step on their lines of code",
+      "version": "0.1.3",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "architecture",
+        "dependency-graph",
+        "visualization",
+        "refactoring",
+        "codebase-map"
+      ],
+      "source": "./architecture-map"
+    },
+    {
+      "name": "factory",
+      "description": "A native software factory for a GitHub repository: the owner labels an issue ready, a claude.ai routine's cloud session ships the pull request, and a blocking review, a tier per change and an owner gate land it with no human in the loop, calling the owner only for a change a revert cannot undo, a sensitive path or a bound it reached (three failed rounds, a third conflict, a force-push, a trunk still red after two repairs); its install skill writes the workflows, the tier rules and the verify hook, and reports the GitHub setup still missing",
+      "version": "0.3.0",
+      "author": {
+        "name": "Augustin BENGOLEA",
+        "email": "bengous@protonmail.com"
+      },
+      "homepage": "https://github.com/bengous/claude-code-plugins",
+      "license": "MIT",
+      "keywords": [
+        "github",
+        "factory",
+        "routine",
+        "cloud",
+        "merge-queue",
+        "code-review",
+        "automation"
+      ],
+      "source": "./factory"
+    }
+  ],
+  "description": "Personal Claude Code plugins: git workflows, code quality, agent orchestration, and plugin tooling"
+}

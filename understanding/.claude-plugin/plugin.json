@@ -1,0 +1,21 @@
+{
+  "name": "understanding",
+  "version": "2.0.0",
+  "description": "Understand a topic, a bug, a Claude Code workflow, or the last reply: minimal explanations, root-cause diagnosis, execution traces, layered recaps",
+  "author": {
+    "name": "Augustin BENGOLEA",
+    "email": "bengous@protonmail.com"
+  },
+  "homepage": "https://github.com/bengous/claude-code-plugins/tree/main/understanding",
+  "repository": "https://github.com/bengous/claude-code-plugins",
+  "license": "MIT",
+  "keywords": [
+    "explain",
+    "troubleshoot",
+    "diagnosis",
+    "pedagogy",
+    "investigation",
+    "workflow-trace",
+    "recap"
+  ]
+}
