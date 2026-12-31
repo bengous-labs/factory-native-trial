@@ -1,0 +1,2 @@
+[test]
+pathIgnorePatterns = ["todos/**/*.test.ts", "secret-pane/**/*.test.ts", "pinpoint/**/*.test.ts", "atlas/**/*.test.ts", "griller/**/*.test.ts", "archive/**"]
