@@ -9,7 +9,7 @@ name: Auto-merge
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, edited, unlabeled]
-    branches: [main]
+    branches: [main, blind-base]
 jobs:
   arm:
     if: >-
