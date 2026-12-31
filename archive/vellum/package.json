@@ -1,0 +1,29 @@
+{
+  "name": "vellum",
+  "private": true,
+  "type": "module",
+  "description": "Runtime dependencies of the vellum review server and its browser page",
+  "scripts": {
+    "contract-diff": "bun scripts/contract-diff.ts",
+    "e2e": "bun x --bun playwright test --config e2e/playwright.config.ts",
+    "e2e:install": "bun x --bun playwright install chromium"
+  },
+  "dependencies": {
+    "diff": "9.0.0",
+    "mermaid": "12.4.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "rehype-highlight": "7.0.2",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "remark-rehype": "11.1.2",
+    "unified": "11.0.5",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1"
+  }
+}

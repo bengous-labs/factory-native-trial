@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "pinpoint",
+      "dependencies": {
+        "@zumer/snapdom": "3.11.1",
+      },
+    },
+  },
+  "packages": {
+    "@zumer/snapdom": ["@zumer/snapdom@3.11.1", "", {}, "sha512-/IcJZ8kaY7cxIz9rUZJY8owekn5I9RE/Dmq7qKMUfG9sNovKIwkNPLb+mGIJE40LXwJnEPCibOExya6HJMAPWQ=="],
+  }
+}

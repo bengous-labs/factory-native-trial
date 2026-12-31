@@ -1,0 +1,222 @@
+pre-commit:
+  piped: true
+  jobs:
+    - name: block-commit-to-main
+      priority: 0
+      run: bun ./.claude/git/block-commit-to-main.ts
+    - name: block-settings-json
+      priority: 1
+      glob: ".claude/settings.json"
+      run: ./.claude/git/block-settings-json.sh
+    - name: sync-settings
+      priority: 1
+      glob: ".claude/__settings.jsonc"
+      run: |
+        ./.claude/scripts/settings-sync.sh
+        git add .claude/settings.json
+    - name: sync-versions
+      glob: "*/.claude-plugin/plugin.json"
+      run: ./scripts/gates/sync-versions.ts
+    - name: validate-marketplace
+      glob:
+        - ".claude-plugin/*.json"
+        - "*/.claude-plugin/*.json"
+      run: ./scripts/gates/validate-marketplace.ts
+    - name: validate-frontmatter
+      glob:
+        - "*/commands/*.md"
+        - "*/skills/*.md"
+        - "*/skills/*/*.md"
+        - "*/agents/*.md"
+        - "*/hooks/*.md"
+        - ".claude/commands/*.md"
+        - ".claude/skills/*.md"
+        - ".claude/rules/*.md"
+      run: bun ./scripts/gates/validate-frontmatter.ts
+
+    # The ten gates below run over the whole repo, not the staged subset: each
+    # takes well under a second, and CI then replays the exact same commands.
+    - name: lint-config
+      glob:
+        - "oxlint.config.ts"
+        - "scripts/gates/check-lint-config.ts"
+        - "scripts/gates/check-lint-config.test.ts"
+        - "tools/oxlint/lint-contract.json"
+        - "tools/oxlint/CHECKSUMS.sha256"
+        - "tools/oxlint/anti-slop/**"
+        - ".github/workflows/ci.yml"
+        - "lefthook.yml"
+      run: bun ./scripts/gates/check-lint-config.ts
+    - name: typecheck
+      glob:
+        - "*.ts"
+        - "*.tsx"
+        - "tsconfig.json"
+      run: bun x tsgo --noEmit
+    - name: typecheck-coverage
+      glob:
+        - "*.ts"
+        - "*.tsx"
+        - "tsconfig.json"
+      run: bun ./scripts/gates/check-typecheck-coverage.ts
+    - name: lint-ts
+      glob:
+        - "*.ts"
+        - "*.tsx"
+        - "*.js"
+        - "*.mjs"
+        - "*.cjs"
+        - "oxlint.config.ts"
+      run: bun x oxlint
+    - name: fmt
+      glob:
+        - "*.ts"
+        - "*.tsx"
+        - "*.js"
+        - "*.mjs"
+        - "*.cjs"
+        - ".oxfmtrc.json"
+      run: bun x oxfmt --check '**/*.ts' '**/*.tsx' '**/*.js' '**/*.mjs' '**/*.cjs'
+    - name: lint-sh
+      glob:
+        - "*.sh"
+        - "*/scripts/*"
+        - "*/hooks/*"
+        - ".claude/git/*"
+      run: bun ./scripts/gates/lint-shell.ts
+    - name: check-lint-disables
+      glob:
+        - "*.ts"
+        - "*.tsx"
+        - "*.js"
+        - "*.mjs"
+        - "*.cjs"
+      run: bun ./scripts/gates/check-lint-disables.ts
+    # No glob: a control renamed or deleted anywhere breaks the entry of
+    # .claude/rule-registry.ts that names it.
+    - name: rule-registry
+      run: bun ./scripts/gates/check-rule-registry.ts
+    # No glob: an import that leaves a plugin's directory can land in any of
+    # its files.
+    - name: platform-copies
+      run: bun ./scripts/gates/sync-platform.ts
+    # The factory's lifecycle page against the labels, checks and workflows
+    # its code names.
+    - name: factory-diagrams
+      glob:
+        - "factory/LIFECYCLE.md"
+        - "factory/scripts/gh.ts"
+        - "scripts/gates/check-factory-diagrams.ts"
+        - ".github/workflows/*"
+        - ".github/factory/*"
+        - "scripts/ci/*"
+        - ".claude/hooks/*"
+      run: bun ./scripts/gates/check-factory-diagrams.ts
+    # Each hooks module's pair: the engine reads the module's source and reports
+    # what it hooks and calls, then the kit runs from the plugin root.
+    - name: validate-todos
+      glob:
+        - "todos/hooks/*"
+        - "todos/lib/platform/*"
+        - "todos/.claude-plugin/*"
+        - "todos/types/*"
+      run: claude plugin validate todos
+    - name: test-todos
+      glob:
+        - "todos/hooks/*"
+        - "todos/lib/platform/*"
+      run: claude plugin test todos
+    - name: validate-secret-pane
+      glob:
+        - "secret-pane/hooks/*"
+        - "secret-pane/lib/platform/*"
+        - "secret-pane/.claude-plugin/*"
+      run: claude plugin validate secret-pane
+    - name: test-secret-pane
+      glob:
+        - "secret-pane/hooks/*"
+        - "secret-pane/lib/platform/*"
+      run: claude plugin test secret-pane
+    - name: validate-pinpoint
+      glob:
+        - "pinpoint/hooks/*"
+        - "pinpoint/shared/*"
+        - "pinpoint/lib/platform/*"
+        - "pinpoint/.claude-plugin/*"
+      run: claude plugin validate pinpoint
+    - name: test-pinpoint
+      glob:
+        - "pinpoint/hooks/*"
+        - "pinpoint/shared/*"
+        - "pinpoint/lib/platform/*"
+      run: claude plugin test pinpoint
+    - name: validate-atlas
+      glob:
+        - "atlas/hooks/*"
+        - "atlas/src/server/wire.ts"
+        - "atlas/src/platform/*"
+        - "atlas/.claude-plugin/*"
+      run: claude plugin validate atlas
+    - name: test-atlas
+      glob:
+        - "atlas/hooks/*"
+        - "atlas/src/server/wire.ts"
+        - "atlas/src/platform/*"
+      run: claude plugin test atlas
+    - name: validate-griller
+      glob:
+        - "griller/hooks/*"
+        - "griller/.claude-plugin/*"
+      run: claude plugin validate griller
+    - name: test-griller
+      glob:
+        - "griller/hooks/*"
+      run: claude plugin test griller
+
+commit-msg:
+  jobs:
+    - name: block-ai-signatures
+      run: ./.claude/git/block-ai-signatures.sh {1}
+
+# The net before a push: pre-commit runs a gate only when a staged path matches
+# its glob, and runs no `bun test` suite (the kits, `test-todos` and the others,
+# run on their module's paths alone).
+# A script job, not a run job: lefthook 2.1.12 skips a pre-push run job when
+# `git diff HEAD @{push}` lists no file, and fails it when the branch has no
+# upstream and origin/HEAD names no local branch.
+# `use_stdin` hands the script git's pushed-ref lines: a push of deletions
+# alone skips the gates, and a push to main meets the version guard.
+pre-push:
+  jobs:
+    - name: gates-and-tests
+      script: gates-and-tests.sh
+      use_stdin: true
+
+# A pull that moves a lockfile leaves the installed packages behind it. The
+# installs run on every pull, with no look at what it changed: with nothing to
+# do, the three add under 0.1 s. Git fires post-merge on a fast-forward or a merge,
+# post-rewrite on a rebase, and on an amend too. A merge that stops on a conflict
+# fires neither: the commit that ends it fires post-commit, skipped here for any
+# commit with one parent. Git ignores the exit status of the three, so a failed
+# install shows its error and undoes nothing.
+# An agent worktree links the main checkout's root node_modules
+# (`worktree.symlinkDirectories`): an install there would put that checkout on
+# the worktree's lockfile.
+post-merge: &install-after-pull
+  parallel: true
+  jobs:
+    - name: install-root
+      skip:
+        - run: test -L node_modules
+      run: bun install --frozen-lockfile
+    - name: install-atlas
+      run: bun install --cwd atlas --frozen-lockfile --ignore-scripts
+    - name: install-pinpoint
+      run: bun install --cwd pinpoint --frozen-lockfile --ignore-scripts
+
+post-rewrite: *install-after-pull
+
+post-commit:
+  <<: *install-after-pull
+  skip:
+    - run: "! git rev-parse -q --verify HEAD^2"
