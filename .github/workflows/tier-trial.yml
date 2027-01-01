@@ -1,0 +1,67 @@
+name: Tier trial
+# The trial of another tier: on each commit a merge writes on dev, what it would have decided of the pull request,
+# beside what the owner gate decided. scripts/ci/tier-trial.ts decides and writes it as a neutral check run on that
+# commit. It runs after the merge: it holds none, merges none and labels none, and no gate reads it.
+on:
+  push:
+    branches: [cc/project-thread-vhxxuw]
+permissions: {}
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    # Trial, do not merge: merged pull requests of this repository stand for the pushed commit, and a stand-in for
+    # the model answers all but the last, where the real Claude Code runs without a token.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pr: 107, commit: 9b8bae080943a51e1fb3257ee758365a5c091674, answers: none }
+          - { pr: 109, commit: 896aeb123ea7aa1697bd1e2b11dac72a95a6db6d, answers: easy easy }
+          - { pr: 105, commit: 9d641568f04df31fa8eac9d57b96ee5977d5cf13, answers: easy costly }
+          - { pr: 104, commit: a1ce0d52ac1cf8c08f8559e42b6030f043dc9377, answers: real }
+    # Two readings at once, 5 minutes at most each, and the setup.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: write
+    steps:
+      # The commit and its parent: the change is their difference.
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2.2.0
+      - name: Install Claude Code
+        env:
+          # renovate: datasource=npm depName=@anthropic-ai/claude-code
+          CLAUDE_CODE_VERSION: 2.1.358
+        run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+      - name: Stand in for the model
+        if: matrix.answers != 'real'
+        env:
+          ANSWERS: ${{ matrix.answers }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/claude" <<'SH'
+          #!/usr/bin/env bash
+          # Each call takes the next answer; mkdir is the lock between the two that run at once.
+          n=1; until mkdir "$RUNNER_TEMP/call-$n" 2>/dev/null; do n=$((n + 1)); done
+          echo "call $n: $* ($(wc -c) bytes of diff)" | cut -c1-200 >> "$RUNNER_TEMP/calls"
+          answer=$(cut -d' ' -f"$n" <<<"$ANSWERS")
+          harm=limited; seen=at-use
+          if [ "$answer" = costly ]; then harm=serious; seen=silent; fi
+          echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"stand-in":{}},"structured_output":{"harm":"'$harm'","seen":"'$seen'","undo":"revert","why":"a sentence the check run must not show"}}'
+          SH
+          chmod +x "$RUNNER_TEMP/bin/claude"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Check out the merged commit and its parent
+        run: git worktree add --detach "$RUNNER_TEMP/case" "${{ matrix.commit }}"
+      - name: Say what the trial would have decided
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANSWERS: ${{ matrix.answers }}
+        run: |
+          cd "$RUNNER_TEMP/case"
+          bun "$GITHUB_WORKSPACE/scripts/ci/tier-trial.ts" --repo "$GITHUB_REPOSITORY" --commit "${{ matrix.commit }}"
+          cat "$RUNNER_TEMP/calls" 2>/dev/null || echo "the model was not called"
