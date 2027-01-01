@@ -1,69 +1,153 @@
 name: Owner gate
-# pull_request_target runs this file as it is on main, so a PR cannot edit the gate that judges it.
+# pull_request runs this file as it is on dev, so a PR cannot edit the gate that judges it.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   merge_group:
 jobs:
   owner-gate:
     # The merge queue requires every required check on its merge group; a skipped job reports success.
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # The step that waits for a review stops at 45 minutes; the rest took 4 at most over 300 runs.
+    timeout-minutes: 60
+    # The App's key, which only a run on dev reaches: a workflow a pull request adds runs on its merge ref.
     permissions:
       contents: read
       pull-requests: write
       issues: write
       checks: write
+      # Re-running the review of a pull request the owner just labeled ready.
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
       HEAD: ${{ github.event.pull_request.head.sha }}
       ACTION: ${{ github.event.action }}
+      AUTHOR: ${{ github.event.pull_request.user.login }}
       OWNER: bengous
+      # The identities the owner's agents write under, never his login: a bot on his machines, and the account of
+      # his cloud sessions, `bengous-cloud-agents`, by its id, which a rename leaves alone.
+      AGENT: bengous-local-agents[bot]
+      AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+      CLOUD_AGENT_ID: "372393282"
     steps:
-      - name: A push ends the owner's approval
+      # The tier rules, the signer and the reader of the owner's ok alone, from dev: the pull
+      # request's code is never checked out, and no file of
+      # the repository's root configures the bun that runs tier.ts.
+      # tier.ts reads the rest of the base branch through git, for the files a sensitive file imports.
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: zq6ciz-kit
+          sparse-checkout: |
+            .github/factory
+            .github/CODEOWNERS
+            scripts/ci/signed-check.ts
+            scripts/ci/arm-auto-merge.ts
+            scripts/ci/owner-decision.ts
+            scripts/ci/owner-brief.ts
+            scripts/ci/owner-mention.ts
+            scripts/ci/release-tier.ts
+            scripts/ci/trace-event.ts
+          sparse-checkout-cone-mode: false
+      - uses: oven-sh/setup-bun@v2.2.0
+        continue-on-error: true
+      # The classifier and the review spend the owner's token, so a move of his starts them. A pull request
+      # opened under his login, or under his agents' own identity, gets both; no label or comment of that identity
+      # counts as his. A dependency update of Renovate, from the configuration he wrote, is
+      # low past the floor, or gets the classifier when a major or a replacement, and the review too once the gate
+      # holds it for him. His ready label on a
+      # pull request he did not open gets it the review alone, and leaves the merge to him. review.yml reads
+      # the same author, commits and label.
+      - name: Whose move started this pull request
+        id: start
+        run: |
+          set -euo pipefail
+          who=other
+          if [ "$AUTHOR" = "$OWNER" ]; then
+            who=owner
+          elif [ "$AUTHOR" = "$AGENT" ] || [ "$AUTHOR_ID" = "$CLOUD_AGENT_ID" ]; then
+            who=agent
+          elif [ "$AUTHOR" = "renovate[bot]" ]; then
+            # Anyone with write access can push to a branch Renovate opened. Renovate commits through
+            # GitHub's API, which signs for it: a commit of anyone else makes the pull request someone else's.
+            foreign=$(gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" \
+              --jq '.[] | select((.author.login == "renovate[bot]" and .committer.login == "web-flow" and .commit.verification.verified == true) | not) | .sha' | wc -l)
+            if [ "$foreign" -eq 0 ]; then who=renovate; fi
+          fi
+          ready=false
+          last=$(gh api --paginate "repos/$REPO/issues/$PR/events?per_page=100" \
+            --jq '.[] | select((.event == "labeled" or .event == "unlabeled") and .label.name == "ready") | "\(.event) \(.performed_via_github_app == null) \(.actor.login)"' | tail -n1)
+          if [ "$last" = "labeled true $OWNER" ]; then ready=true; fi
+          by=""
+          if [ "$who" = owner ] || [ "$who" = agent ]; then
+            by=author
+          elif [ "$ready" = true ]; then
+            by=label
+          elif [ "$who" = renovate ]; then
+            by=renovate
+          fi
+          echo "by=$by" >> "$GITHUB_OUTPUT"
+      # review.yml runs on no label: the run that left this head unreviewed is run again, and reads the label.
+      - name: Have the review read a pull request the owner just labeled ready
+        if: github.event.action == 'labeled' && github.event.label.name == 'ready' && steps.start.outputs.by == 'label'
+        run: |
+          set -euo pipefail
+          run=$(gh api "repos/$REPO/actions/workflows/review.yml/runs?head_sha=$HEAD&event=pull_request&per_page=1" \
+            --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run" ]; then
+            echo "::warning::No review run on $HEAD to run again: a push starts one."
+            exit 0
+          fi
+          gh api -X POST "repos/$REPO/actions/runs/$run/rerun" --silent
+      - name: A push or a reopening ends the owner's approval
         if: github.event.action == 'synchronize' || github.event.action == 'reopened'
         run: |
           set -euo pipefail
           # The owner approved the commit that was there, not the ones a push adds.
           labels=$(gh api "repos/$REPO/issues/$PR/labels" --paginate --jq '.[].name')
-          if grep -qx human-approved <<<"$labels"; then
-            gh api -X DELETE "repos/$REPO/issues/$PR/labels/human-approved" --silent
+          if grep -qx trial-approved <<<"$labels"; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/trial-approved" --silent
           fi
-      # The tier rules alone, from main: the pull request's code is never checked out, and no file of
-      # the repository's root configures the bun that runs tier.ts.
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: |
-            .github/factory
-            .github/CODEOWNERS
-          sparse-checkout-cone-mode: false
-      # A step that fails from here to the verdict leaves no tier, which the last step reads as human.
-      - uses: oven-sh/setup-bun@v2
-        continue-on-error: true
+          # Nor the one his ok gave. A push leaves its check run on the commit before; a reopening keeps the commit, so
+          # the check run stops saying success.
+          if [ "$ACTION" = reopened ]; then
+            marks=$(gh api --paginate "repos/$REPO/commits/$HEAD/check-runs?check_name=approved%20on%20the%20brief&filter=all&per_page=100" \
+              --jq '.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success") | .id')
+            for mark in $marks; do
+              gh api -X PATCH "repos/$REPO/check-runs/$mark" -f conclusion=neutral --silent
+            done
+          fi
+          if grep -qx brief-approved <<<"$labels"; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/brief-approved" --silent
+          fi
+      # A change of base reruns nothing: this check stays red on the head until a push runs it against dev.
+      - name: Judge pull requests against dev only
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE" != "main" ]; then
+            echo "::error::This pull request's base is not dev: the factory judges pull requests against dev only."
+            exit 1
+          fi
+      # Trial: a fixed tier stands for the rules' and the classifier's.
       - name: Tier of the head commit
         id: tier
-        continue-on-error: true
-        run: bun .github/factory/tier.ts gate --repo "$REPO" --pr "$PR" --head "$HEAD"
-      # A fork's pull request never reaches the classifier: anyone can open one, and each would spend the
-      # owner's token on a stranger's text. It gets no tier, which the last step reads as human.
-      - name: Install Claude Code
-        if: steps.tier.outputs.ask == 'true' && github.event.pull_request.head.repo.full_name == github.repository
-        continue-on-error: true
-        run: npm install -g @anthropic-ai/claude-code
-      - name: Ask the classifier, once per commit and diff
-        id: judge
-        if: steps.tier.outputs.ask == 'true' && github.event.pull_request.head.repo.full_name == github.repository
-        continue-on-error: true
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: bun .github/factory/tier.ts gate --repo "$REPO" --pr "$PR" --head "$HEAD" --ask
-      - name: Hold a human change until the owner labels it human-approved
+          REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          case "$REF" in *-low) tier=low ;; *) tier=human ;; esac
+          echo "tier=$tier" >> "$GITHUB_OUTPUT"
+          echo "reason=trial: a fixed tier" >> "$GITHUB_OUTPUT"
+      - name: Hold a human change until the owner approves it
         env:
-          TIER: ${{ steps.judge.outputs.tier || steps.tier.outputs.tier }}
-          REASON: ${{ steps.judge.outputs.reason || steps.tier.outputs.reason }}
-          SUPERSEDED: ${{ steps.judge.outputs.superseded || steps.tier.outputs.superseded }}
+          TIER: ${{ steps.tier.outputs.tier }}
+          REASON: ${{ steps.tier.outputs.reason }}
+          SUPERSEDED: ${{ steps.tier.outputs.superseded }}
+          BY: ${{ steps.start.outputs.by }}
+          VOUCHED: 0
         run: |
           set -euo pipefail
           # The labels show the tier of the head commit. A push can land while the classifier answers, so the
@@ -73,8 +157,34 @@ jobs:
             echo "::error::The pull request moved past this commit: the run of its new head judges it."
             exit 1
           fi
+          # Renovate labels a major or a replacement after it opens it: a run that vouched for the update before
+          # the label touches no tier label, and the run of the label's event judges it.
+          if [ "$VOUCHED" = 1 ]; then
+            added=$(gh api --paginate "repos/$REPO/issues/$PR/events?per_page=100" \
+              --jq '.[] | select(.event == "labeled") | .label.name')
+            if grep -qxE 'major|replacement' <<<"$added"; then
+              echo "::error::Renovate labeled this update a major or a replacement after this run read it: the run of that label judges it."
+              exit 1
+            fi
+          fi
           tier=human
           stale=tier:low
+          # A pull request no move of the owner started was read by no review: it is the owner's, whatever
+          # tier an earlier head of it was given. The release is one: it ships what merged without him.
+          # His ready label buys a pull request he did not open a review to decide on, and no merge: the
+          # review it runs again reports after this check, and until then the head still carries the green
+          # `Not reviewed`, which a low tier would let auto-merge through unread.
+          case "$BY" in
+            author | renovate) ;;
+            label)
+              TIER=human
+              REASON="$OWNER did not open this pull request: his ready label has it reviewed, and he approves it"
+              ;;
+            *)
+              TIER=human
+              REASON=${RELEASE_REASON:-no move of $OWNER started this pull request, which no review read}
+              ;;
+          esac
           if [ "$TIER" = low ]; then
             tier=low
             stale=tier:human
@@ -91,13 +201,22 @@ jobs:
             echo "Tier low: $REASON"
             exit 0
           fi
-          echo "Tier human: ${REASON:-no tier was computed, after a failed step or for a pull request from a fork}"
+          # A notice, so the reason reaches the check run's annotations, which owner-brief.ts reads for the owner's brief.
+          reason=${REASON:-no tier was computed, after a failed step or for a pull request from a fork}
+          reason=${reason//'%'/'%25'}
+          reason=${reason//$'\r'/'%0D'}
+          reason=${reason//$'\n'/'%0A'}
+          echo "::notice title=Tier human::$reason"
           # An agent acts with the owner's account but through the Claude GitHub App; only a label added without an app counts.
           last=$(gh api --paginate "repos/$REPO/issues/$PR/events?per_page=100" \
-            --jq '.[] | select((.event == "labeled" or .event == "unlabeled") and .label.name == "human-approved") | "\(.event) \(.performed_via_github_app == null) \(.actor.login)"' | tail -n1)
+            --jq '.[] | select((.event == "labeled" or .event == "unlabeled") and .label.name == "trial-approved") | "\(.event) \(.performed_via_github_app == null) \(.actor.login)"' | tail -n1)
           if [ "$last" = "labeled true $OWNER" ]; then
             echo "Approved by $OWNER."
             exit 0
           fi
-          echo "::error::Tier human: $OWNER adds the human-approved label, which holds for this commit alone."
+          # Or his ok approved this head, here or on his brief: dispatch.yml marked it, and the script reads the ok again.
+          if bun ./scripts/ci/owner-decision.ts gate --repo "$REPO" --owner "$OWNER" --pr "$PR" --head "$HEAD"; then
+            exit 0
+          fi
+          echo "::error::Tier human: $OWNER adds the trial-approved label or comments ok, here or on his brief. Either holds for this commit alone."
           exit 1

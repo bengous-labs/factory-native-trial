@@ -1,0 +1,20 @@
+name: Owner brief
+on:
+  push:
+    branches: [zq6ciz-kit]
+    paths: [trial/brief]
+jobs:
+  brief:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: oven-sh/setup-bun@v2.2.0
+      - run: bun ./scripts/ci/owner-brief.ts --repo "$REPO" --owner bengous --base main --hours 19 --tz Europe/Paris --now

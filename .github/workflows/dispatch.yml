@@ -1,34 +1,61 @@
 name: Dispatch
+# The owner's two moves. His ready label starts an issue: this fires the routine on it, and takes off the needs-human
+# of an issue a session stopped on. His ok approves, as his human-approved label does on a pull request, which
+# owner-gate.yml reads: a comment on a pull request approves that one, a comment on his brief (scripts/ci/owner-brief.ts)
+# or human-approved put on it the pull requests it lists. scripts/ci/owner-decision.ts, from dev, verifies it, and
+# answers an ok that does not count.
 on:
-  issues:
-    types: [labeled]
+  push:
+    branches: [zq6ciz-kit]
+    paths: [trial/events.json]
 jobs:
+  events:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.read.outputs.list }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: read
+        run: echo "list=$(jq -c . trial/events.json)" >> "$GITHUB_OUTPUT"
   dispatch:
-    if: github.event.label.name == 'ready' && github.event.sender.login == 'bengous' && github.event.issue.user.login == 'bengous'
+    needs: events
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        event: ${{ fromJSON(needs.events.outputs.list) }}
+    name: ${{ matrix.event.what }}
     runs-on: ubuntu-latest
     permissions:
-      issues: read
+      contents: read
+      issues: write
+      # The answer to an ok on a pull request that does not count.
+      pull-requests: write
+      # The approval's check run on each pull request's head.
+      checks: write
+      # When the head of a pull request reached GitHub: the runs of its owner gate.
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      ISSUE: ${{ github.event.issue.number }}
       OWNER: bengous
-      FIRE_URL: https://api.anthropic.com/v1/claude_code/routines/trig_01VEa81kzaZkzqYbPVQQYP2i/fire
-      FIRE_TOKEN: ${{ secrets.ROUTINE_FIRE_TOKEN }}
     steps:
-      - name: Fire the routine for an issue the owner labeled ready
-        run: |
-          set -euo pipefail
-          # An agent acts with the owner's account but through the Claude GitHub App; only a label added without an app counts.
-          by_owner=$(gh api --paginate "repos/$REPO/issues/$ISSUE/events?per_page=100" \
-            --jq ".[] | select(.event == \"labeled\" and .label.name == \"ready\") | (.performed_via_github_app == null and .actor.login == \"$OWNER\")" | tail -n1)
-          if [ "$by_owner" != "true" ]; then
-            echo "::error::The ready label on #$ISSUE was not added by $OWNER."
-            exit 1
-          fi
-          curl -sS --fail-with-body -X POST "$FIRE_URL" \
-            -H "Authorization: Bearer $FIRE_TOKEN" \
-            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
-            -H "anthropic-version: 2023-06-01" \
-            -H "Content-Type: application/json" \
-            -d "{\"text\": \"Work on issue #$ISSUE.\"}" | jq -r .claude_code_session_url
+      # The scripts alone, from dev: no code of a pull request is checked out, and no file of the root configures bun.
+      # A label's run needs them for the trace alone, which never holds a fire back.
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: zq6ciz-kit
+          sparse-checkout: |
+            scripts/ci/owner-decision.ts
+            scripts/ci/owner-brief.ts
+            scripts/ci/owner-mention.ts
+            scripts/ci/arm-auto-merge.ts
+            scripts/ci/trace-event.ts
+          sparse-checkout-cone-mode: false
+      - uses: oven-sh/setup-bun@v2.2.0
+      - name: What the owner's ok approves
+        env:
+          ON: ${{ matrix.event.on }}
+          ID: ${{ matrix.event.id }}
+          # The factory's App labels each approved pull request: its event starts the owner gate, as dev holds it.
+        run: bun ./scripts/ci/owner-decision.ts decide --repo "$REPO" --owner "$OWNER" "$ON" "$ID"
