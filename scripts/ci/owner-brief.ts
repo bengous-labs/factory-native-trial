@@ -407,7 +407,7 @@ export function isEmpty(listed: Brief): boolean {
 /** The brief's body: one mention, then each list, each item with its marker. */
 export function render(listed: Brief, owner: string, since: Date, diagrams = true): string {
   const lines: string[] = [
-    `@${owner} what waits on you, and what merged without you since ${since.toISOString()}.`,
+    `${owner} what waits on you, and what merged without you since ${since.toISOString()}.`,
   ];
 
   if (listed.waiting.length > 0) {

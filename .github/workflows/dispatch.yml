@@ -3,7 +3,7 @@ name: Dispatch
 # of an issue a session stopped on. His ok approves, as his human-approved label does on a pull request, which
 # owner-gate.yml reads: a comment on a pull request approves that one, a comment on his brief (scripts/ci/owner-brief.ts)
 # or human-approved put on it the pull requests it lists. scripts/ci/owner-decision.ts, from dev, verifies it, and
-# answers an ok that does not count.
+# answers an ok that does not count. An ok edited or deleted, or the label taken off the brief, ends what it approved.
 on:
   push:
     branches: [zq6ciz-kit]
@@ -53,7 +53,14 @@ jobs:
             scripts/ci/trace-event.ts
           sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@v2.2.0
+      - name: What a comment edited or deleted no longer approves
+        if: matrix.event.on == '--comment' && matrix.event.action != 'created'
+        env:
+          COMMENT: ${{ matrix.event.id }}
+          ISSUE: ${{ matrix.event.issue }}
+        run: bun ./scripts/ci/owner-decision.ts withdraw --repo "$REPO" --owner "$OWNER" --comment "$COMMENT" --on "$ISSUE"
       - name: What the owner's ok approves
+        if: matrix.event.action != 'deleted'
         env:
           ON: ${{ matrix.event.on }}
           ID: ${{ matrix.event.id }}
