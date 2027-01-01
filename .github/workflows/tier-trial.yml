@@ -51,7 +51,7 @@ jobs:
           answer=$(cut -d' ' -f"$n" <<<"$ANSWERS")
           harm=limited; seen=at-use
           if [ "$answer" = costly ]; then harm=serious; seen=silent; fi
-          echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"stand-in":{}},"structured_output":{"harm":"'$harm'","seen":"'$seen'","undo":"revert","why":"a sentence the check run must not show"}}'
+          echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"claude-opus-5-6":{}},"structured_output":{"harm":"'$harm'","seen":"'$seen'","undo":"revert","why":"a sentence the check run must not show"}}'
           SH
           chmod +x "$RUNNER_TEMP/bin/claude"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
