@@ -136,7 +136,8 @@ export function isBare(body: string | null): boolean {
 
 /** Whether the owner wrote the comment himself: under his login, and through no app, as an agent of his writes. */
 export function isOwners(comment: ApiDecisionComment, owner: string): boolean {
-  return comment.user?.login === owner && comment.performed_via_github_app === null;
+  // Trial: what an agent posts through `claude` stands for the owner's own gesture.
+  return comment.user?.login === owner && comment.performed_via_github_app?.slug === 'claude';
 }
 
 /** Whether the comment reads as it was posted: an approval is what he posted, and an edit says something else. */
